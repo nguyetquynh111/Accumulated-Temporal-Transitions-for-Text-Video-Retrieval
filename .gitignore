@@ -218,7 +218,7 @@ tempCodeRunnerFile.py
 !/outputs/checkpoints/.gitkeep
 # Tracked for the shared tables (T3.2, T4.2): metrics JSON and CSV in
 # outputs/results/, qualitative figures, write-ups in outputs/reports/, and the
-# E1/E2 per-query ranks used by the paired bootstrap.
+# transition and states-only per-query ranks used by the paired bootstrap.
 # Not tracked: full rankings (~6 MB each) and the other per-query files; rebuild
 # them with the eval commands in README.
 /outputs/results/**/rankings_*.jsonl
@@ -228,16 +228,6 @@ tempCodeRunnerFile.py
 # Hugging Face downloads; re-downloaded on first use.
 /outputs/model_cache/
 
-# LaTeX build files for paper/
-paper/**/*.aux
-paper/**/*.bbl
-paper/**/*.blg
-paper/**/*.fdb_latexmk
-paper/**/*.fls
-paper/**/*.out
-paper/**/*.synctex.gz
-paper/**/*.toc
-paper/**/*.pdf
 
 # Ruff stuff:
 .ruff_cache/

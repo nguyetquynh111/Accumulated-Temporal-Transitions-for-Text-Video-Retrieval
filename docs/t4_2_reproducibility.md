@@ -20,7 +20,7 @@ The hard-negative and action-contrast sets are **test evaluation settings**, not
 
 ## 2. Final results and table generation
 
-- [x] **61** top-level model-evaluation JSON summaries were processed (excluding `dataset_stats.json`, `candidate_set_coverage.json`, `e1_e2_paired_bootstrap.json`, and `error_analysis.json`).
+- [x] **61** top-level model-evaluation JSON summaries were processed (excluding `dataset_stats.json`, `candidate_set_coverage.json`, `transition_vs_state_only_paired_bootstrap.json`, and `error_analysis.json`).
 - [x] The generated `outputs/results/comparison_table.csv` contains **21** model-configuration rows, all labeled **test**.
 - [x] Available seeds and run counts are included in the comparison table; the CLIP baseline has one result with no recorded seed, while most other configurations have seeds **42, 43, 44**.
 - [x] Forward-time and reverse-time configurations appear as separate rows.
@@ -42,7 +42,7 @@ results_dir = Path("outputs/results")
 excluded = {
     "dataset_stats.json",
     "candidate_set_coverage.json",
-    "e1_e2_paired_bootstrap.json",
+    "transition_vs_state_only_paired_bootstrap.json",
     "error_analysis.json",
 }
 result_paths = sorted(
@@ -57,16 +57,16 @@ build_comparison_table(
 
 The paired-bootstrap columns require the matching `per_query_two_stage_token_reranker_seed{42,43,44}.jsonl` and `per_query_two_stage_token_reranker_state_only_seed{42,43,44}.jsonl` files beside the summaries.
 
-## 3. Matched E1/E2 verification
+## 3. Matched transition vs. states-only verification
 
-- [x] Compared **E1** (`two_stage_token_reranker_state_only`) against **E2** (`two_stage_token_reranker`) for matched seeds **42, 43, 44** on the **test** split.
+- [x] Compared the **states-only model** (`two_stage_token_reranker_state_only`) against the **transition model** (`two_stage_token_reranker`) for matched seeds **42, 43, 44** on the **test** split.
 - [x] Confirmed six corresponding per-query JSONL files are present in the latest merged repository.
-- [x] Saved statistical report: `outputs/results/e1_e2_paired_bootstrap.json`.
+- [x] Saved statistical report: `outputs/results/transition_vs_state_only_paired_bootstrap.json`.
 - [x] **10,000** paired-query bootstrap resamples per seed, bootstrap random seed **42**.
-- [x] Action-contrast Recall@1: E1 **72.12%**, E2 **75.86%** (three-seed means), difference **+3.73 percentage points**.
-- [x] Action-contrast per-seed E2 − E1 95% confidence intervals match the generated comparison CSV:
+- [x] Action-contrast Recall@1: states-only **72.12%**, transition **75.86%** (three-seed means), difference **+3.73 percentage points**.
+- [x] Action-contrast per-seed transition − states-only 95% confidence intervals match the generated comparison CSV:
 
-| Test setting | Seed | E2 − E1 Recall@1 (pp) | Paired-bootstrap 95% CI (pp) | Paired queries |
+| Test setting | Seed | Transition − states-only Recall@1 (pp) | Paired-bootstrap 95% CI (pp) | Paired queries |
 |---|---:|---:|---|---:|
 | Action-contrast | 42 | +4.0865 | [2.8474, 5.3520] | 3,793 |
 | Action-contrast | 43 | +4.9038 | [3.6646, 6.1693] | 3,793 |
@@ -75,7 +75,7 @@ The paired-bootstrap columns require the matching `per_query_two_stage_token_rer
 - [x] The saved statistical report marks the **action-contrast** and **hard-negative** three-seed criteria as met.
 - [x] The saved statistical report marks the **full-retrieval** three-seed criterion as **not met**; do not claim universal statistical improvement.
 
-These results support improved **action-sensitive retrieval under the evaluated protocol**. Historical experiment-time candidate-file hashes were not independently verified, although both E1 and E2 evaluation code paths reference the same candidate-set path.
+These results support improved **action-sensitive retrieval under the evaluated protocol**. Historical experiment-time candidate-file hashes were not independently verified, although both the states-only and transition evaluation code paths reference the same candidate-set path.
 
 ## 4. Remaining checks before final report integration
 

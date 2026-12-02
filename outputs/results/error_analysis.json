@@ -594,7 +594,7 @@
   ],
   "ranking_files": [
     "outputs/results/rankings_clip_baseline.jsonl",
-    "outputs/pr6_t33_ablations/results/rankings_vjepa_baseline_seed42.jsonl",
+    "outputs/vjepa_model_runs/results/rankings_vjepa_baseline_seed42.jsonl",
     "outputs/results/rankings_two_stage_token_reranker_state_only_seed42.jsonl",
     "outputs/results/rankings_two_stage_token_reranker_seed42.jsonl"
   ],

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# B1: zero-shot CLIP with frame averaging on the test split (decodes test videos).
+# CLIP baseline: zero-shot CLIP with frame averaging on the test split (decodes test videos).
 #SBATCH --job-name=attvr-clip
 #SBATCH --partition=farsightQ
 #SBATCH --gres=gpu:1

@@ -1,4 +1,4 @@
-"""Plot E2 minus E1 Recall@1 from the report pipeline's saved bootstrap JSON."""
+"""Plot transition-model minus states-only Recall@1 from the report pipeline's saved bootstrap JSON."""
 
 import argparse
 import json
@@ -77,7 +77,7 @@ def make_plot(seeds, groups, figsize, fontsize, left, slide=False):
             xmin, xmax = min(0, min(lows)), max(0, max(highs))
             pad = max(0.2, (xmax - xmin) * 0.05)
             ax.set_xlim(xmin - pad, xmax + pad)
-        ax.set_xlabel("Recall@1 difference, E2 − E1 (pp)")
+        ax.set_xlabel("Recall@1 gain over states only (pp)")
         ax.grid(axis="x", alpha=0.18, linewidth=0.6)
         ax.set_axisbelow(True)
         fig.subplots_adjust(left=left, right=0.975, bottom=0.15, top=0.97)
@@ -87,7 +87,7 @@ def make_plot(seeds, groups, figsize, fontsize, left, slide=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path,
-                        default=ROOT / "outputs/results/e1_e2_paired_bootstrap.json")
+                        default=ROOT / "outputs/results/transition_vs_state_only_paired_bootstrap.json")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "outputs/figures")
     args = parser.parse_args()
 

@@ -4,8 +4,8 @@ import tempfile
 import unittest
 
 from src.models.transition_model.pipelines.report import (
-    E1_RUN,
-    E2_RUN,
+    STATE_ONLY_RUN,
+    TRANSITION_RUN,
     Results,
     build_report,
     paired_comparison,
@@ -35,12 +35,12 @@ class ReportTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.result_dir = Path(self.tmp.name)
-        # E2 ranks the action-contrast target first for every query; E1 for half of them.
-        e2 = {f"q{i}": (2, 1, 1 if i < 40 else None) for i in range(50)}
-        e1 = {f"q{i}": (2, 1, (1 if i % 2 else 2) if i < 40 else None) for i in range(50)}
+        # The transition model ranks the action-contrast target first for every query; the states-only model for half of them.
+        transition = {f"q{i}": (2, 1, 1 if i < 40 else None) for i in range(50)}
+        state_only = {f"q{i}": (2, 1, (1 if i % 2 else 2) if i < 40 else None) for i in range(50)}
         for seed in SEEDS:
-            write_run(self.result_dir, E2_RUN, seed, e2)
-            write_run(self.result_dir, E1_RUN, seed, e1)
+            write_run(self.result_dir, TRANSITION_RUN, seed, transition)
+            write_run(self.result_dir, STATE_ONLY_RUN, seed, state_only)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -62,8 +62,8 @@ class ReportTest(unittest.TestCase):
     def test_later_folder_replaces_earlier(self):
         later = self.result_dir / "later"
         later.mkdir()
-        (later / f"{E2_RUN}_seed42.json").write_text(json.dumps({"full": {"mrr": 0.5}}), encoding="utf-8")
-        runs = Results([self.result_dir, later]).runs(E2_RUN)
+        (later / f"{TRANSITION_RUN}_seed42.json").write_text(json.dumps({"full": {"mrr": 0.5}}), encoding="utf-8")
+        runs = Results([self.result_dir, later]).runs(TRANSITION_RUN)
         self.assertEqual([r["full"]["mrr"] for r in runs][0], 0.5)
         self.assertEqual(len(runs), 3)
 
@@ -77,10 +77,10 @@ class ReportTest(unittest.TestCase):
         numbers = (output_dir / "numbers.tex").read_text(encoding="utf-8")
         self.assertIn(r"\newcommand{\DeltaAcRone}{+50.00}", numbers)
         self.assertIn(r"\newcommand{\DeltaAcRoneLowFortytwo}", numbers)
-        self.assertTrue((self.result_dir / "e1_e2_paired_bootstrap.json").exists())
+        self.assertTrue((self.result_dir / "transition_vs_state_only_paired_bootstrap.json").exists())
 
     def test_saved_metrics_must_match(self):
-        path = self.result_dir / f"{E2_RUN}_seed42.json"
+        path = self.result_dir / f"{TRANSITION_RUN}_seed42.json"
         result = json.loads(path.read_text(encoding="utf-8"))
         result["action_contrast"]["recall@1"] = 0.1
         path.write_text(json.dumps(result), encoding="utf-8")

@@ -1,4 +1,38 @@
 {
+  "action_contrast": {
+    "by_negative_type": {
+      "opposite_action": {
+        "mrr": 0.6478244066238403,
+        "num_negatives": 34137,
+        "num_queries": 3793,
+        "pairwise_accuracy": 0.8256730234056888,
+        "recall@1": 0.4777221196941735
+      }
+    },
+    "coverage": {
+      "negative_share_by_type": {
+        "opposite_action": 1.0
+      },
+      "negatives_by_type": {
+        "opposite_action": 34137
+      },
+      "num_negatives": 34137,
+      "num_queries": 3793,
+      "queries_with_opposite_action": 3793,
+      "queries_with_opposite_action_share": 1.0,
+      "queries_with_type": {
+        "opposite_action": 3793
+      }
+    },
+    "map": 0.6478244066238403,
+    "mrr": 0.6478244066238403,
+    "num_candidates": 10,
+    "num_queries": 3793,
+    "recall@1": 0.4777221196941735,
+    "recall@10": 1.0,
+    "recall@5": 0.8768784603216452
+  },
+  "action_contrast_skipped": 0,
   "command": "/home/qtnguy50/Accumulated-Temporal-Transitions-for-Text-Video-Retrieval/src/models/baselines/clip_baseline.py",
   "encoder_name": "openai/clip-vit-base-patch32",
   "full": {
@@ -68,6 +102,6 @@
   "num_frames": 16,
   "skipped_missing_videos": 0,
   "split": "test",
-  "timestamp": "2026-11-15T01:10:47.029333+00:00",
+  "timestamp": "2026-12-02T22:16:32.893314+00:00",
   "unreadable_video_ids": []
 }

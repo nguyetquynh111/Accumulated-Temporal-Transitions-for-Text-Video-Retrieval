@@ -111,21 +111,22 @@ The single-stage model of Milestone 2 (pooled vector `v̄` scored by
 `τ · cos(t, v̄) + g([t, v̄, t⊙v̄, |t − v̄|])`, trained end to end) is not the
 final method.
 
-### 3.6 Main Experiment — Matched Δz Control (E1 vs E2)
+### 3.6 Main Experiment — Matched Δz Control (Transition Model vs. States-Only Model)
 
 This comparison answers the research question. Both models use the final
 method (Section 3.5), the same two-stage training, protocol, data, candidate
 sets, evaluator, and seeds 42, 43, 44. They differ only in the `Δz` channel:
 
-- **E2 — states + Δz (proposed):** tokens `[z_t, Δz_t]`, `t = 1..T-1`.
-- **E1 — states only:** tokens `[z_t, 0]`, `t = 1..T`. The zero channel keeps
-  the token width, the encoder, and the parameter count identical to E2, and
-  E1 sees every state that E2 can recover (E2 recovers `z_T` as
-  `z_{T-1} + Δz_{T-1}`), so only explicit `Δz` differs. E1's encoder and
-  matcher are trained independently; zeroing `Δz` at inference time on an E2
+- **Transition model — states + Δz (proposed):** tokens `[z_t, Δz_t]`, `t = 1..T-1`.
+- **States-only model:** tokens `[z_t, 0]`, `t = 1..T`. The zero channel keeps
+  the token width, the encoder, and the parameter count identical to the
+  transition model, and the states-only model sees every state that the
+  transition model can recover (it recovers `z_T` as `z_{T-1} + Δz_{T-1}`), so
+  only explicit `Δz` differs. The states-only encoder and matcher are trained
+  independently; zeroing `Δz` at inference time on a transition-model
   checkpoint is not a valid control.
 
-E1 is the matched no-transition control used for the main success criterion
+The states-only model is the matched no-transition control used for the main success criterion
 (Section 7).
 
 ---
@@ -192,23 +193,23 @@ the primary hard-negative setting.
 
 ## 6. Baselines
 
-### B1 — CLIP + Frame Averaging
+### CLIP + Frame Averaging
 
 - Encode sampled frames with CLIP.
 - Average frame representations.
 - Match averaged video representation with text embedding.
 
-### B2 — V-JEPA 2 Without Transition Cue
+### V-JEPA 2 Without Transition Cue
 
 - Use V-JEPA 2 video representations.
 - Do not explicitly compute or encode latent transitions.
 
-### B3 — Reranker Without Query Conditioning
+### Reranker Without Query Conditioning
 
 - Use temporal representation.
 - Remove query-conditioned interaction from the reranker.
 
-### B4 — Transition Ablation
+### Transition Ablation
 
 Remove or replace the latent transition sequence to measure its contribution.
 Every variant uses the same sequence encoder, reranker, and training budget as
@@ -217,7 +218,7 @@ the proposed model, so only the video input differs.
 Variants:
 
 - No transition sequence: ordered states only. This is the matched control for
-  every claim about transitions. B2 is not a matched control, because it also
+  every claim about transitions. The V-JEPA baseline is not a matched control, because it also
   removes the sequence encoder and the reranker.
 - Transitions only: `Δz` without states.
 - Mean-pooled transition vector
@@ -248,7 +249,7 @@ Every sequence variant is also evaluated with its input reversed in time.
 ### Main Success Criterion
 
 The transition-aware model (states + transitions) should improve over the
-matched no-transition ablation (B4), with the main comparison on the
+matched states-only model (Section 3.6), with the main comparison on the
 action-contrast hard-negative subset. The improvement counts only if its
 paired-bootstrap 95% confidence interval excludes zero and it has the same sign
 for every training seed.
@@ -383,7 +384,7 @@ Deliverables:
 - Hard-negative results
 - Baseline comparison
 - Ablations
-- Main matched comparison E1 vs E2 (three seeds) with per-query results
+- Main matched comparison, transition model vs. states-only model (three seeds), with per-query results
 
 ### Milestone 4 — Analysis and Final Report
 
@@ -396,7 +397,7 @@ Deliverables:
 - Limitations
 - Presentation-ready results
 - Paper organized around the single research question: Introduction, Related
-  Work, Method, Experimental Setup, Results (E1 vs E2), Ablation Studies,
+  Work, Method, Experimental Setup, Results (transition vs. states only), Ablation Studies,
   Discussion and Limitations, Conclusion
 
 ---

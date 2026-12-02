@@ -564,19 +564,19 @@ def build_comparison_table(
         rows.append(row)
 
     comparison_columns = [
-        f"e2_minus_e1_{setting}_recall@1_pp_seed{seed}"
+        f"transition_minus_state_only_{setting}_recall@1_pp_seed{seed}"
         for setting in settings
         for seed in (42, 43, 44)
     ]
 
     bootstrap_columns = [
-        f"e2_minus_e1_action_contrast_recall@1_ci_{bound}_pp_seed{seed}"
+        f"transition_minus_state_only_action_contrast_recall@1_ci_{bound}_pp_seed{seed}"
         for seed in (42, 43, 44)
         for bound in ("low", "high")
     ]
 
     bootstrap_columns.extend([
-        f"e2_minus_e1_action_contrast_num_queries_seed{seed}"
+        f"transition_minus_state_only_action_contrast_num_queries_seed{seed}"
         for seed in (42, 43, 44)
     ])
 
@@ -586,99 +586,99 @@ def build_comparison_table(
         for column in comparison_columns + bootstrap_columns:
             row[column] = "N/A"
 
-    e2_name = "two_stage_token_reranker"
-    e1_name = "two_stage_token_reranker_state_only"
+    transition_name = "two_stage_token_reranker"
+    state_only_name = "two_stage_token_reranker_state_only"
 
-    for (model, split), e2_runs in runs_by_model.items():
-        if model != e2_name:
+    for (model, split), transition_runs in runs_by_model.items():
+        if model != transition_name:
             continue
 
-        e1_runs = runs_by_model.get((e1_name, split))
+        state_only_runs = runs_by_model.get((state_only_name, split))
 
-        if not e1_runs:
+        if not state_only_runs:
             continue
 
-        e2_by_seed = {
+        transition_by_seed = {
             str(run["seed"]): run
-            for run in e2_runs
+            for run in transition_runs
             if run.get("seed") is not None
         }
 
-        e1_by_seed = {
+        state_only_by_seed = {
             str(run["seed"]): run
-            for run in e1_runs
+            for run in state_only_runs
             if run.get("seed") is not None
         }
 
-        e2_row = next(
+        transition_row = next(
             row for row in rows
-            if row["model"] == e2_name and row["split"] == split
+            if row["model"] == transition_name and row["split"] == split
         )
 
         for setting in settings:
             for seed in (42, 43, 44):
-                e2_run = e2_by_seed.get(str(seed))
-                e1_run = e1_by_seed.get(str(seed))
+                transition_run = transition_by_seed.get(str(seed))
+                state_only_run = state_only_by_seed.get(str(seed))
 
-                if e2_run is None or e1_run is None:
+                if transition_run is None or state_only_run is None:
                     continue
 
-                e2_metrics = e2_run.get(setting)
-                e1_metrics = e1_run.get(setting)
+                transition_metrics = transition_run.get(setting)
+                state_only_metrics = state_only_run.get(setting)
 
-                if not isinstance(e2_metrics, dict) or not isinstance(e1_metrics, dict):
+                if not isinstance(transition_metrics, dict) or not isinstance(state_only_metrics, dict):
                     continue
 
-                e2_value = e2_metrics.get("recall@1")
-                e1_value = e1_metrics.get("recall@1")
+                transition_value = transition_metrics.get("recall@1")
+                state_only_value = state_only_metrics.get("recall@1")
 
-                if not isinstance(e2_value, (int, float)):
+                if not isinstance(transition_value, (int, float)):
                     continue
 
-                if not isinstance(e1_value, (int, float)):
+                if not isinstance(state_only_value, (int, float)):
                     continue
 
-                difference_pp = 100 * (e2_value - e1_value)
+                difference_pp = 100 * (transition_value - state_only_value)
 
-                column = f"e2_minus_e1_{setting}_recall@1_pp_seed{seed}"
+                column = f"transition_minus_state_only_{setting}_recall@1_pp_seed{seed}"
 
-                e2_row[column] = round(difference_pp, 3)
+                transition_row[column] = round(difference_pp, 3)
                 if setting == "action_contrast":
-                    e1_path = e1_run["_per_query_path"]
-                    e2_path = e2_run["_per_query_path"]
+                    state_only_path = state_only_run["_per_query_path"]
+                    transition_path = transition_run["_per_query_path"]
 
-                    if e1_path.is_file() and e2_path.is_file():
-                        with e1_path.open("r", encoding="utf-8") as file:
-                            e1_rows = [
+                    if state_only_path.is_file() and transition_path.is_file():
+                        with state_only_path.open("r", encoding="utf-8") as file:
+                            state_only_rows = [
                                 json.loads(line)
                                 for line in file
                                 if line.strip()
                             ]
 
-                        with e2_path.open("r", encoding="utf-8") as file:
-                            e2_rows = [
+                        with transition_path.open("r", encoding="utf-8") as file:
+                            transition_rows = [
                                 json.loads(line)
                                 for line in file
                                 if line.strip()
                             ]
 
                         ci = paired_bootstrap_recall_at_1(
-                            e1_rows,
-                            e2_rows,
+                            state_only_rows,
+                            transition_rows,
                             rank_key="action_contrast_rank",
                             n_bootstrap=10000,
                             seed=42,
                         )
 
                         prefix = (
-                            "e2_minus_e1_action_contrast_recall@1_ci"
+                            "transition_minus_state_only_action_contrast_recall@1_ci"
                         )
 
-                        e2_row[f"{prefix}_low_pp_seed{seed}"] = ci["ci_low_pp"]
-                        e2_row[f"{prefix}_high_pp_seed{seed}"] = ci["ci_high_pp"]
+                        transition_row[f"{prefix}_low_pp_seed{seed}"] = ci["ci_low_pp"]
+                        transition_row[f"{prefix}_high_pp_seed{seed}"] = ci["ci_high_pp"]
 
-                        e2_row[
-                            f"e2_minus_e1_action_contrast_num_queries_seed{seed}"
+                        transition_row[
+                            f"transition_minus_state_only_action_contrast_num_queries_seed{seed}"
                         ] = ci["num_queries"]
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -690,13 +690,13 @@ def build_comparison_table(
 
     return output_path
 def paired_bootstrap_recall_at_1(
-    e1_rows: list[dict],
-    e2_rows: list[dict],
+    state_only_rows: list[dict],
+    transition_rows: list[dict],
     rank_key: str = "action_contrast_rank",
     n_bootstrap: int = 10000,
     seed: int = 42,
 ) -> dict:
-    """Calculate the paired-bootstrap 95% CI for E2 minus E1 Recall@1."""
+    """Calculate the paired-bootstrap 95% CI for transition-model minus states-only Recall@1."""
 
     if n_bootstrap < 1:
         raise ValueError("n_bootstrap must be positive")
@@ -714,38 +714,38 @@ def paired_bootstrap_recall_at_1(
 
         return ranks
 
-    e1_ranks = get_ranks(e1_rows)
-    e2_ranks = get_ranks(e2_rows)
+    state_only_ranks = get_ranks(state_only_rows)
+    transition_ranks = get_ranks(transition_rows)
 
-    if e1_ranks.keys() != e2_ranks.keys():
-        raise ValueError("E1 and E2 must contain the same query IDs")
+    if state_only_ranks.keys() != transition_ranks.keys():
+        raise ValueError("States-only and transition runs must contain the same query IDs")
 
     differences = []
 
-    for query_id in sorted(e1_ranks):
-        e1_rank = e1_ranks[query_id]
-        e2_rank = e2_ranks[query_id]
+    for query_id in sorted(state_only_ranks):
+        state_only_rank = state_only_ranks[query_id]
+        transition_rank = transition_ranks[query_id]
 
-        if e1_rank is None and e2_rank is None:
+        if state_only_rank is None and transition_rank is None:
             continue
 
-        if e1_rank is None or e2_rank is None:
+        if state_only_rank is None or transition_rank is None:
             raise ValueError(f"Missing matched rank for {query_id}")
 
         if (
-            not isinstance(e1_rank, int)
-            or not isinstance(e2_rank, int)
-            or isinstance(e1_rank, bool)
-            or isinstance(e2_rank, bool)
-            or e1_rank < 1
-            or e2_rank < 1
+            not isinstance(state_only_rank, int)
+            or not isinstance(transition_rank, int)
+            or isinstance(state_only_rank, bool)
+            or isinstance(transition_rank, bool)
+            or state_only_rank < 1
+            or transition_rank < 1
         ):
             raise ValueError(f"Invalid rank for {query_id}")
 
-        e1_correct = int(e1_rank == 1)
-        e2_correct = int(e2_rank == 1)
+        state_only_correct = int(state_only_rank == 1)
+        transition_correct = int(transition_rank == 1)
 
-        differences.append(e2_correct - e1_correct)
+        differences.append(transition_correct - state_only_correct)
 
     if not differences:
         raise ValueError("No valid paired queries found")

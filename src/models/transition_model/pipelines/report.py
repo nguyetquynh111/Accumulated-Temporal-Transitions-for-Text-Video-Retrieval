@@ -2,22 +2,22 @@
 
 Reads the metrics JSON files and per-query ranks in one or more --result-dir
 folders (a file in a later folder replaces the same file in an earlier one) and
-writes to --output-dir (default paper/generated/):
+writes to --output-dir (default outputs/reports/latex_tables/):
 
 - numbers.tex: \\newcommand macros for every number quoted in the paper text;
 - tab_main.tex: full, hard-negative, and action-contrast retrieval of the
-  baselines and of E1 and E2;
-- tab_paired.tex: E2 - E1 Recall@1 per seed with its paired-bootstrap 95% CI;
+  baselines and of the states-only and transition models;
+- tab_paired.tex: transition minus states-only Recall@1 per seed with its paired-bootstrap 95% CI;
 - tab_bytype.tex: hard-negative pairwise accuracy by negative type;
 - tab_ablation.tex: every trained variant that has results;
 - tab_reverse.tex: sequence models evaluated with states reversed in time;
 - sec_errors.tex and tab_errors.tex, only if error_analysis.json exists (T4.1).
 
-The E1 vs E2 confidence intervals come from the shared evaluator
+The transition vs. states-only confidence intervals come from the shared evaluator
 (src.eval.evaluate.paired_bootstrap_recall_at_1, T3.2): one paired bootstrap per
 seed, resampling queries paired by query_id. The success criterion of PRD
 Section 7 holds when every seed's CI excludes zero on the same side. The result
-is also written to e1_e2_paired_bootstrap.json in the first --result-dir.
+is also written to transition_vs_state_only_paired_bootstrap.json in the first --result-dir.
 Nothing is recomputed from features, and the metrics recomputed from the
 per-query ranks are checked against the saved JSON.
 
@@ -31,14 +31,14 @@ from pathlib import Path
 
 import numpy as np
 
-from config import PROJECT_ROOT, RESULT_ROOT, TRAIN_SEEDS
+from config import OUTPUT_ROOT, RESULT_ROOT, TRAIN_SEEDS
 from src.eval.evaluate import paired_bootstrap_recall_at_1
 
 
 # Config
 
-E2_RUN = "two_stage_token_reranker"
-E1_RUN = "two_stage_token_reranker_state_only"
+TRANSITION_RUN = "two_stage_token_reranker"
+STATE_ONLY_RUN = "two_stage_token_reranker_state_only"
 SETTINGS = ("full", "hard_negative", "action_contrast")
 SETTING_NAMES = {"full": "Full", "hard_negative": "Hard neg.", "action_contrast": "Action contrast"}
 NEGATIVE_TYPES = ("opposite_action", "same_objects", "other_action")
@@ -48,51 +48,51 @@ CHECK_TOLERANCE = 1e-4
 SEED_WORDS = {42: "Fortytwo", 43: "Fortythree", 44: "Fortyfour"}
 
 BASELINES = (
-    ("clip_baseline", "B1: CLIP frame averaging"),
-    ("vjepa_baseline", "B2: V-JEPA~2, pooled"),
+    ("clip_baseline", "CLIP frame averaging"),
+    ("vjepa_baseline", "V-JEPA~2, pooled"),
 )
-STAGE1_E2 = "ablation_full_transition_without_query_conditioning"
-STAGE1_E1 = "ablation_state_only_without_query_conditioning"
+TRANSITION_STAGE1_RUN = "ablation_full_transition_without_query_conditioning"
+STATE_ONLY_STAGE1_RUN = "ablation_state_only_without_query_conditioning"
 # (result stem, label, video input, scorer, stage). Rows without results are left out.
 ABLATIONS = (
-    ("vjepa_baseline", r"Pooled states (B2)", r"$\bar z$", "--", "1"),
+    ("vjepa_baseline", r"Pooled states (V-JEPA~2)", r"$\bar z$", "--", "1"),
     ("ablation_mean_transition", r"\texttt{mean\_transition}", r"$\overline{\Delta z}$", r"$g$", "1"),
     ("ablation_final_minus_initial", r"\texttt{final\_minus\_initial}", r"$z_T - z_1$", r"$g$", "1"),
     ("ablation_transition_only", r"\texttt{transition\_only}", r"$\Delta z_{1..T-1}$", r"$g$", "1"),
     ("ablation_shuffled_states", r"\texttt{shuffled\_states}", r"$z_{\pi(1..T)}$", r"$g$", "1"),
     ("ablation_no_transition", r"\texttt{no\_transition}", r"$z_{1..T}$", r"$g$", "1"),
     ("transition_model", r"Single-stage", r"$[z_t,\Delta z_t]$", r"$g$", "1"),
-    (STAGE1_E1, r"E1, stage 1", r"$[z_t,0]$", "--", "1"),
-    (STAGE1_E2, r"E2, stage 1 (B3)", r"$[z_t,\Delta z_t]$", "--", "1"),
-    (E1_RUN, r"E1", r"$[z_t,0]$", r"token", "2"),
-    (E2_RUN, r"E2 (ours)", r"$[z_t,\Delta z_t]$", r"token", "2"),
+    (STATE_ONLY_STAGE1_RUN, r"States only, stage 1", r"$[z_t,0]$", "--", "1"),
+    (TRANSITION_STAGE1_RUN, r"States + $\Delta z$, stage 1", r"$[z_t,\Delta z_t]$", "--", "1"),
+    (STATE_ONLY_RUN, r"States only", r"$[z_t,0]$", r"token", "2"),
+    (TRANSITION_RUN, r"States + $\Delta z$ (ours)", r"$[z_t,\Delta z_t]$", r"token", "2"),
 )
 # Sequence models evaluated with reversed states; rows without reversed results are left out.
 REVERSED = (
     ("ablation_no_transition", r"\texttt{no\_transition}"),
     ("ablation_shuffled_states", r"\texttt{shuffled\_states}"),
     ("ablation_transition_only", r"\texttt{transition\_only}"),
-    (STAGE1_E1, r"E1, stage 1"),
-    (STAGE1_E2, r"E2, stage 1 (B3)"),
-    (E1_RUN, "E1"),
-    (E2_RUN, "E2 (ours)"),
+    (STATE_ONLY_STAGE1_RUN, r"States only, stage 1"),
+    (TRANSITION_STAGE1_RUN, r"States + $\Delta z$, stage 1"),
+    (STATE_ONLY_RUN, "States only"),
+    (TRANSITION_RUN, r"States + $\Delta z$ (ours)"),
 )
 # Macro prefix -> result stem, for the numbers quoted in the text.
 MACRO_MODELS = {
-    "Etwo": E2_RUN,
-    "Eone": E1_RUN,
-    "Bone": "clip_baseline",
-    "Btwo": "vjepa_baseline",
+    "Transition": TRANSITION_RUN,
+    "StateOnly": STATE_ONLY_RUN,
+    "Clip": "clip_baseline",
+    "Vjepa": "vjepa_baseline",
     "Nt": "ablation_no_transition",
     "Tonly": "ablation_transition_only",
     "Shuf": "ablation_shuffled_states",
     "Single": "transition_model",
-    "StageEtwo": STAGE1_E2,
-    "StageEone": STAGE1_E1,
+    "StageTransition": TRANSITION_STAGE1_RUN,
+    "StageStateOnly": STATE_ONLY_STAGE1_RUN,
     "Mean": "ablation_mean_transition",
     "Fmi": "ablation_final_minus_initial",
 }
-REVERSED_MACRO_MODELS = ("Etwo", "Eone", "Nt", "Tonly", "Shuf", "StageEtwo", "StageEone")
+REVERSED_MACRO_MODELS = ("Transition", "StateOnly", "Nt", "Tonly", "Shuf", "StageTransition", "StageStateOnly")
 # Error categories of the shared interface (Tickets T4.1) and the models compared.
 ERROR_FILE = "error_analysis.json"
 ERROR_CATEGORIES = (
@@ -104,10 +104,10 @@ ERROR_CATEGORIES = (
     ("encoder_failure", "Encoder failure"),
 )
 ERROR_MODELS = (
-    ("clip_baseline", "B1"),
-    ("vjepa_baseline", "B2"),
-    (E1_RUN, "E1"),
-    (E2_RUN, "E2"),
+    ("clip_baseline", "CLIP"),
+    ("vjepa_baseline", "V-JEPA~2"),
+    (STATE_ONLY_RUN, "States only"),
+    (TRANSITION_RUN, r"States + $\Delta z$"),
 )
 
 
@@ -180,23 +180,23 @@ def paired_comparison(
     samples: int = BOOTSTRAP_SAMPLES,
     seed: int = BOOTSTRAP_SEED,
 ) -> dict:
-    """E2 - E1 per setting: per-seed Recall@1 differences with the shared paired bootstrap.
+    """Transition minus states-only per setting: per-seed Recall@1 differences with the shared paired bootstrap.
 
     Runs with the same seed are paired; each seed gets its own CI. MRR gets
     per-seed differences only, because the shared bootstrap covers Recall@1.
     """
-    e2 = {s: results.per_query(E2_RUN, s) for s in seeds}
-    e1 = {s: results.per_query(E1_RUN, s) for s in seeds}
+    transition = {s: results.per_query(TRANSITION_RUN, s) for s in seeds}
+    state_only = {s: results.per_query(STATE_ONLY_RUN, s) for s in seeds}
     out = {"seeds": list(seeds), "bootstrap_samples": samples, "bootstrap_seed": seed,
            "method": "src.eval.evaluate.paired_bootstrap_recall_at_1, one bootstrap per seed",
            "settings": {}}
     for setting in SETTINGS:
-        e1_metrics = {s: rank_metrics(e1[s], setting) for s in seeds}
-        e2_metrics = {s: rank_metrics(e2[s], setting) for s in seeds}
+        state_only_metrics = {s: rank_metrics(state_only[s], setting) for s in seeds}
+        transition_metrics = {s: rank_metrics(transition[s], setting) for s in seeds}
         recall = {}
         for s in seeds:
             ci = paired_bootstrap_recall_at_1(
-                e1[s], e2[s], rank_key=f"{setting}_rank", n_bootstrap=samples, seed=seed
+                state_only[s], transition[s], rank_key=f"{setting}_rank", n_bootstrap=samples, seed=seed
             )
             recall[str(s)] = {
                 "difference": ci["difference_pp"],
@@ -207,12 +207,12 @@ def paired_comparison(
         highs = [r["ci95"][1] for r in recall.values()]
         block = {"num_queries": recall[str(seeds[0])]["num_queries"]}
         for name in ("recall@1", "mrr"):
-            per_seed = {str(s): e2_metrics[s][name] - e1_metrics[s][name] for s in seeds}
+            per_seed = {str(s): transition_metrics[s][name] - state_only_metrics[s][name] for s in seeds}
             block[name] = {
-                "e1": float(np.mean([e1_metrics[s][name] for s in seeds])),
-                "e2": float(np.mean([e2_metrics[s][name] for s in seeds])),
-                "e1_per_seed": [e1_metrics[s][name] for s in seeds],
-                "e2_per_seed": [e2_metrics[s][name] for s in seeds],
+                "state_only": float(np.mean([state_only_metrics[s][name] for s in seeds])),
+                "transition": float(np.mean([transition_metrics[s][name] for s in seeds])),
+                "state_only_per_seed": [state_only_metrics[s][name] for s in seeds],
+                "transition_per_seed": [transition_metrics[s][name] for s in seeds],
                 "difference": float(np.mean(list(per_seed.values()))),
                 "per_seed": per_seed,
             }
@@ -224,7 +224,7 @@ def paired_comparison(
 
 def check_against_saved(results: Results, comparison: dict, seeds=TRAIN_SEEDS) -> None:
     """Fail if a metric recomputed from per-query ranks differs from the saved JSON."""
-    for run, key in ((E2_RUN, "e2_per_seed"), (E1_RUN, "e1_per_seed")):
+    for run, key in ((TRANSITION_RUN, "transition_per_seed"), (STATE_ONLY_RUN, "state_only_per_seed")):
         for i, s in enumerate(seeds):
             saved = load_json(results.path(f"{run}_seed{s}.json"))
             for setting, block in comparison["settings"].items():
@@ -279,8 +279,8 @@ def main_table(results: Results) -> list[str]:
     rows = [(label, results.runs(stem)) for stem, label in BASELINES]
     rows += [
         (r"\texttt{no\_transition}", results.runs("ablation_no_transition")),
-        (r"E1: states only", results.runs(E1_RUN)),
-        (r"E2: states + $\Delta z$ (ours)", results.runs(E2_RUN)),
+        (r"States only", results.runs(STATE_ONLY_RUN)),
+        (r"States + $\Delta z$ (ours)", results.runs(TRANSITION_RUN)),
     ]
     columns = [
         ("full", "recall@1"), ("full", "recall@5"), ("full", "recall@10"), ("full", "mrr"),
@@ -301,17 +301,17 @@ def paired_table(comparison: dict) -> list[str]:
             b = c["bootstrap"][str(s)]
             cells += [signed(b["difference"]), f"[{signed(b['ci95'][0])}, {signed(b['ci95'][1])}]"]
         mark = r"\checkmark" if c["criterion_met"] else "--"
-        lines.append(" & ".join([SETTING_NAMES[setting], fmt(c["e1"]), fmt(c["e2"]), *cells, mark]) + r" \\")
+        lines.append(" & ".join([SETTING_NAMES[setting], fmt(c["state_only"]), fmt(c["transition"]), *cells, mark]) + r" \\")
     return lines
 
 
 def bytype_table(results: Results) -> list[str]:
     rows = [
-        ("B1: CLIP", results.runs("clip_baseline")),
-        ("B2: V-JEPA~2", results.runs("vjepa_baseline")),
+        ("CLIP", results.runs("clip_baseline")),
+        ("V-JEPA~2", results.runs("vjepa_baseline")),
         (r"\texttt{no\_transition}", results.runs("ablation_no_transition")),
-        (r"E1", results.runs(E1_RUN)),
-        (r"E2 (ours)", results.runs(E2_RUN)),
+        (r"States only", results.runs(STATE_ONLY_RUN)),
+        (r"States + $\Delta z$ (ours)", results.runs(TRANSITION_RUN)),
     ]
     columns = [("hard_negative", "pairwise_accuracy", t) for t in NEGATIVE_TYPES]
     columns.append(("action_contrast", "pairwise_accuracy", "opposite_action"))
@@ -326,7 +326,7 @@ def ablation_table(results: Results) -> list[str]:
         runs = results.runs(stem)
         if not runs:
             continue
-        if stem == E1_RUN:
+        if stem == STATE_ONLY_RUN:
             lines.append(r"\midrule")
         cells = [fmt(*mean_std(runs, *column)[:2]) for column in columns]
         lines.append(" & ".join([label, video_input, scorer, stage, str(len(runs)), *cells]) + r" \\")
@@ -340,7 +340,7 @@ def reverse_table(results: Results) -> list[str]:
         forward, reverse = results.runs(stem), results.runs(stem, suffix="_reversed")
         if not forward or not reverse:
             continue
-        if stem == E1_RUN and lines:
+        if stem == STATE_ONLY_RUN and lines:
             lines.append(r"\midrule")
         cells = []
         for column in columns:
@@ -359,7 +359,7 @@ def error_section(errors: dict) -> list[list[str]] | None:
     """Return (table rows, subsection lines) from the T4.1 output, or None if no model is in it.
 
     Shares are of each model's failed full-retrieval queries; examples are the
-    first E2 example of each observed category (query, target, top retrieved).
+    first transition-model example of each observed category (query, target, top retrieved).
     """
     summary = errors.get("summary", {})
     models = [(name, label) for name, label in ERROR_MODELS if name in summary]
@@ -377,9 +377,9 @@ def error_section(errors: dict) -> list[list[str]] | None:
         ["Failed queries", *(f"{summary[n]['num_errors']:,}".replace(",", "{,}") for n, _ in models)]
     )
     examples = []
-    e2_examples = summary.get(E2_RUN, {}).get("examples", {})
+    transition_examples = summary.get(TRANSITION_RUN, {}).get("examples", {})
     for key, label in ERROR_CATEGORIES:
-        for example in e2_examples.get(key, [])[:1]:
+        for example in transition_examples.get(key, [])[:1]:
             examples.append(
                 rf"\item \emph{{{label}}}: ``{latex_escape(str(example.get('text_query', '')))}'' "
                 rf"(target {latex_escape(str(example.get('target_video_id', '')))}, rank "
@@ -416,7 +416,7 @@ def error_section(errors: dict) -> list[list[str]] | None:
         r"\end{table}",
     ]
     if examples:
-        lines += [r"Representative E2 failures, one per observed category:", r"\begin{itemize}",
+        lines += [r"Representative transition-model failures, one per observed category:", r"\begin{itemize}",
                   *examples, r"\end{itemize}"]
     return [rows, lines]
 
@@ -467,7 +467,7 @@ def number_macros(results: Results, comparison: dict) -> list[str]:
             define(prefix + "High" + word, signed(b["ci95"][1]))
         define(prefix + "LowMin", signed(min(b["ci95"][0] for b in bootstrap.values())))
         define(prefix + "HighMax", signed(max(b["ci95"][1] for b in bootstrap.values())))
-    for name, key in (("EtwoEpochs", "Etwo"), ("EoneEpochs", "Eone")):
+    for name, key in (("TransitionEpochs", "Transition"), ("StateOnlyEpochs", "StateOnly")):
         define(name, ", ".join(str(r.get("best_epoch")) for r in models[key]))
     define("BootstrapSamples", f"{comparison['bootstrap_samples']:,}".replace(",", "{,}"))
     return lines
@@ -479,7 +479,7 @@ def build_report(result_dirs, output_dir: Path, samples: int = BOOTSTRAP_SAMPLES
     results = Results(result_dirs)
     comparison = paired_comparison(results, samples=samples)
     check_against_saved(results, comparison)
-    (results.folders[0] / "e1_e2_paired_bootstrap.json").write_text(
+    (results.folders[0] / "transition_vs_state_only_paired_bootstrap.json").write_text(
         json.dumps(comparison, indent=2) + "\n", encoding="utf-8"
     )
     write(output_dir / "numbers.tex", number_macros(results, comparison))
@@ -505,7 +505,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--result-dir", type=Path, nargs="+", default=[RESULT_ROOT],
                         help="result folders; a file in a later folder replaces the same file in an earlier one")
-    parser.add_argument("--output-dir", type=Path, default=PROJECT_ROOT / "paper" / "generated")
+    parser.add_argument("--output-dir", type=Path, default=OUTPUT_ROOT / "reports" / "latex_tables")
     parser.add_argument("--bootstrap-samples", type=int, default=BOOTSTRAP_SAMPLES)
     args = parser.parse_args()
     comparison = build_report(args.result_dir, args.output_dir, args.bootstrap_samples)
@@ -515,9 +515,9 @@ def main() -> None:
             f"{s}: {b['difference']:+.2f} [{b['ci95'][0]:+.2f}, {b['ci95'][1]:+.2f}]"
             for s, b in c["bootstrap"].items()
         )
-        print(f"{setting:16s} R@1 E1 {c['e1']:6.2f}  E2 {c['e2']:6.2f}  {seeds}  "
+        print(f"{setting:16s} R@1 states-only {c['state_only']:6.2f}  transition {c['transition']:6.2f}  {seeds}  "
               f"criterion {'met' if c['criterion_met'] else 'not met'}")
-    print(f"wrote {args.output_dir}/ and {args.result_dir[0] / 'e1_e2_paired_bootstrap.json'}")
+    print(f"wrote {args.output_dir}/ and {args.result_dir[0] / 'transition_vs_state_only_paired_bootstrap.json'}")
 
 
 if __name__ == "__main__":

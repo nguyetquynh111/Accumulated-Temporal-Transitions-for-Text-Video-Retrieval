@@ -10,12 +10,12 @@ early stopping, and selection metric are the shared protocol in config.py.
 
 --encoder picks the video tokens; everything else is identical:
 
-- full_transition (E2, proposed): tokens [z[t], dz[t]] (video_input
+- full_transition (transition model, proposed): tokens [z[t], dz[t]] (video_input
   state_transition), stage-1 checkpoint
   ablation_full_transition_without_query_conditioning_seed<seed>; run name
   two_stage_token_reranker.
-- state_only (E1, matched control): tokens [z[t], 0] for t = 1..T (video_input
-  state_only), same token width and parameter count, and the same states E2 can
+- state_only (states-only model, matched control): tokens [z[t], 0] for t = 1..T (video_input
+  state_only), same token width and parameter count, and the same states the transition model can
   recover; stage-1 checkpoint ablation_state_only_without_query_conditioning_seed<seed>,
   trained with
   python -m src.models.transition_model.pipelines.train --run-name ablation_state_only_without_query_conditioning --video-input state_only --no-query-conditioning --seed <seed>;

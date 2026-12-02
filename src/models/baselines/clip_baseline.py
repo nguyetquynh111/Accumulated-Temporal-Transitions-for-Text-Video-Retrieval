@@ -1,4 +1,4 @@
-"""B1 baseline: CLIP frame embeddings averaged over time, matched to CLIP text.
+"""CLIP baseline: CLIP frame embeddings averaged over time, matched to CLIP text.
 
 This is zero-shot: CLIP is not fine-tuned, and frame averaging is the only
 temporal pooling. Text and video come from the same CLIP model, so their
@@ -258,6 +258,7 @@ def run_clip_baseline(
     output_path: Path,
     *,
     hard_negatives: Path | None = None,
+    action_contrast: Path | None = None,
     rankings_path: Path | None = None,
     num_frames: int = DEFAULT_NUM_FRAMES,
     encoder_name: str = "clip",
@@ -268,8 +269,16 @@ def run_clip_baseline(
 ) -> dict:
     """Extract CLIP features, score the split, save metrics and rankings, return the result."""
     all_rows = load_annotations(Path(annotations))[:limit]
-    hard_rows = read_hard_negative_rows(hard_negatives, all_rows)
-    needed = list(dict.fromkeys(candidate_ids(all_rows) + hard_negative_video_ids(hard_rows)))
+    candidate_rows = {
+        "hard_negative": read_hard_negative_rows(hard_negatives, all_rows),
+        "action_contrast": read_hard_negative_rows(action_contrast, all_rows),
+    }
+    needed = list(
+        dict.fromkeys(
+            candidate_ids(all_rows)
+            + [v for set_rows in candidate_rows.values() for v in hard_negative_video_ids(set_rows)]
+        )
+    )
     cached, failed = extract_clip_features(
         all_rows,
         needed,
@@ -314,12 +323,13 @@ def run_clip_baseline(
         skipped_missing_videos=len(all_rows) - len(rows),
         unreadable_video_ids=failed,
     )
-    kept, hard_skipped = split_hard_negative_rows(hard_rows, available)
-    if kept:
-        result["hard_negative"] = evaluate_hard_negatives(
-            kept, rows, texts, video_ids, videos, score_clip_retrieval
-        )
-        result["hard_negative_skipped"] = hard_skipped
+    for key, set_rows in candidate_rows.items():
+        kept, set_skipped = split_hard_negative_rows(set_rows, available)
+        if kept:
+            result[key] = evaluate_hard_negatives(
+                kept, rows, texts, video_ids, videos, score_clip_retrieval
+            )
+            result[f"{key}_skipped"] = set_skipped
 
     save_metrics(result, output_path)
     if rankings_path is not None:
@@ -333,6 +343,9 @@ def main() -> None:
     parser.add_argument("--feature-dir", type=Path, default=FEATURE_ROOT / "clip")
     parser.add_argument(
         "--hard-negatives", type=Path, default=ANNOTATION_ROOT / "hard_negatives.jsonl"
+    )
+    parser.add_argument(
+        "--action-contrast", type=Path, default=ANNOTATION_ROOT / "action_contrast.jsonl"
     )
     parser.add_argument("--output", type=Path, default=RESULT_ROOT / f"{MODEL_NAME}.json")
     parser.add_argument(
@@ -350,6 +363,7 @@ def main() -> None:
         args.feature_dir,
         args.output,
         hard_negatives=args.hard_negatives,
+        action_contrast=args.action_contrast,
         rankings_path=args.rankings,
         num_frames=args.num_frames,
         encoder_name=args.encoder,
@@ -358,7 +372,8 @@ def main() -> None:
         limit=args.limit,
         overwrite=args.overwrite,
     )
-    print(json.dumps({"full": result["full"], "hard_negative": result["hard_negative"]}, indent=2))
+    keys = ("full", "hard_negative", "action_contrast")
+    print(json.dumps({key: result[key] for key in keys if key in result}, indent=2))
     print(f"Saved results to {args.output}")
 
 

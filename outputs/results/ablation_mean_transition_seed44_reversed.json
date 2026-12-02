@@ -34,7 +34,7 @@
   },
   "action_contrast_skipped": 0,
   "best_epoch": 16,
-  "checkpoint_path": "/home/qtnguy50/Accumulated-Temporal-Transitions-for-Text-Video-Retrieval/outputs/pr6_t33_ablations/checkpoints/ablation_mean_transition_seed44_best.pt",
+  "checkpoint_path": "/home/qtnguy50/Accumulated-Temporal-Transitions-for-Text-Video-Retrieval/outputs/vjepa_model_runs/checkpoints/ablation_mean_transition_seed44_best.pt",
   "command": "/home/qtnguy50/attvr-pr6-worktree/src/models/baselines/vjepa_baseline.py --variant mean_transition --seeds 42 43 44 --reverse-time",
   "epochs_run": 21,
   "full": {

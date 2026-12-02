@@ -25,7 +25,7 @@ MAX_TRANSITIONS = 64
 # Video inputs the main pipeline can build from cached states:
 # "state_transition" -> tokens [z[t], dz[t]], shape (T - 1, 2D) (main model)
 # "transition"       -> tokens dz[t], shape (T - 1, D) (transition-only ablation)
-# "state_only"       -> tokens [z[t], 0], shape (T, 2D): the states-only control (E1)
+# "state_only"       -> tokens [z[t], 0], shape (T, 2D): the states-only control
 #                       of the main experiment, same width and encoder as state_transition
 VIDEO_INPUTS = ("state_transition", "transition", "state_only")
 # Inputs whose tokens have two groups of width D (states, transitions or zeros).

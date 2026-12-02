@@ -747,13 +747,13 @@ Acceptance criteria:
 
 ## Milestone 3 - Experiments and Ablations
 
-### T3.1 - Run the Main Matched Experiment (E1 vs E2)
+### T3.1 - Run the Main Matched Experiment (Transition Model vs. States-Only Model)
 
 Owner: Quynh
 
 Files:
 
-- `src/models/transition_model/pipelines/train.py` (stage 1 of E1)
+- `src/models/transition_model/pipelines/train.py` (stage 1 of the states-only model)
 - `src/models/transition_model/pipelines/train_token_reranker.py` (stage 2)
 - `scripts/submit_main_experiment.sh`
 - `outputs/results/two_stage_token_reranker[_state_only]_seed<seed>.json`,
@@ -766,22 +766,22 @@ Inputs:
 
 Design:
 
-- E2: tokens `[z[t], Δz[t]]`, `t = 1..T-1` (`video_input` `state_transition`);
+- Transition model: tokens `[z[t], Δz[t]]`, `t = 1..T-1` (`video_input` `state_transition`);
   stage 1 `ablation_full_transition_without_query_conditioning` (trained),
   stage 2 `--encoder full_transition`.
-- E1: tokens `[z[t], 0]`, `t = 1..T` (`video_input` `state_only`); stage 1
+- States-only model: tokens `[z[t], 0]`, `t = 1..T` (`video_input` `state_only`); stage 1
   `pipelines.train --run-name ablation_state_only_without_query_conditioning
   --video-input state_only --no-query-conditioning`, stage 2
   `--encoder state_only`. Same token width, encoder, matcher, and parameter
-  count as E2; E1 sees all `T` states (E2 recovers `z[T]` from
-  `z[T-1] + Δz[T-1]`), so only explicit `Δz` differs.
+  count as the transition model; the states-only model sees all `T` states
+  (the transition model recovers `z[T]` from `z[T-1] + Δz[T-1]`), so only explicit `Δz` differs.
 
 Acceptance criteria:
 
-- E1 and E2 use the same loss, data, candidate sets, epoch limit, early
+- Both models use the same loss, data, candidate sets, epoch limit, early
   stopping on validation MRR (`fit_retrieval_model`, T2.4), and seeds 42, 43,
-  44. Each stage of E1 is trained independently; no inference-time zeroing of
-  an E2 checkpoint.
+  44. Each stage of the states-only model is trained independently; no
+  inference-time zeroing of a transition-model checkpoint.
 - Each result file records seed, best epoch, stage-1 checkpoint path, and
   `video_input`.
 - Results include Recall@1/5/10, MRR, and mAP on the full split, the
@@ -806,8 +806,9 @@ Files:
 
 Inputs:
 
-- Result JSON files from CLIP, V-JEPA, E1
-  (`two_stage_token_reranker_state_only`), E2 (`two_stage_token_reranker`), the
+- Result JSON files from CLIP, V-JEPA, the states-only model
+  (`two_stage_token_reranker_state_only`), the transition model
+  (`two_stage_token_reranker`), the
   single-stage transition model, and ablations.
 
 Required function:
@@ -832,7 +833,7 @@ Acceptance criteria:
 - Each row reports the mean and standard deviation across seeds.
 - The table has columns for each hard-negative type and for the
   action-contrast set.
-- The main comparison (E2 minus E1, action-contrast Recall@1; T3.1) is
+- The main comparison (transition model minus states-only model, action-contrast Recall@1; T3.1) is
   reported with per-seed differences and a paired-bootstrap 95%
   confidence interval, resampling queries paired by `query_id`.
 - The `no_transition` row appears in every main table, not only in the
@@ -1009,11 +1010,11 @@ Acceptance criteria:
 - The paper is organized around the single research question: Introduction,
   Related Work, Method (explicit transitions, temporal encoder,
   query-conditioned token-level matching, two-stage training), Experimental
-  Setup, Results (E1 vs E2), Ablation Studies, Discussion and Limitations,
+  Setup, Results (transition vs. states only), Ablation Studies, Discussion and Limitations,
   Conclusion. Token-level matching is described as part of the method, not as
   a separate contribution.
-- Claims about transitions rest on E1 vs E2, not on comparisons with B1 or B2
-  alone.
+- Claims about transitions rest on the transition vs. states-only comparison,
+  not on comparisons with the CLIP or V-JEPA baselines alone.
 - A gain on general retrieval (full-split MRR) is claimed only if it meets the
   PRD criterion; current evidence supports only the action-sensitive settings.
 - The conclusion follows the main success criterion in PRD Section 7, and a
@@ -1023,7 +1024,7 @@ Acceptance criteria:
   that SSv2 captions are templated (26% of test queries share their exact
   caption) and only the source video counts as correct among 12,389
   candidates; and that the final configuration (two-stage, token-level matching) was chosen
-  during development, so claims rest on the matched E1/E2 comparison.
+  during development, so claims rest on the matched transition vs. states-only comparison.
 
 ## Final Deliverables
 

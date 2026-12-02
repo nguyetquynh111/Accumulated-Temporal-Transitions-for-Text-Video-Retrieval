@@ -1,11 +1,11 @@
-"""B2 baseline (pooled V-JEPA, no transitions) and the transition ablations (T2.7, T3.3).
+"""V-JEPA baseline (pooled V-JEPA, no transitions) and the transition ablations (T2.7, T3.3).
 
 Every variant feeds a different view of the same cached V-JEPA states into the
 shared TransitionRetrievalModel, trains it with the main training protocol, and
 is scored with the shared evaluator. Only the video input, and for
 two variants the query-conditioned reranker, changes between runs:
 
-- pooled: mean state as one token, no reranker (B2).
+- pooled: mean state as one token, no reranker (the V-JEPA baseline).
 - full_transition: [z[t], z[t + 1] - z[t]] tokens with the reranker. This is the
   main model; evaluate its checkpoint with it to get comparable rankings.
 - no_transition: the raw state sequence z[1:T] instead of transitions. This is
@@ -16,7 +16,7 @@ two variants the query-conditioned reranker, changes between runs:
   epoch) and is fixed per video id in evaluation.
 - mean_transition: the mean transition vector as one token.
 - final_minus_initial: z[T] - z[1] as one token.
-- full_transition_without_query_conditioning: [z, dz] tokens, no reranker (B3).
+- full_transition_without_query_conditioning: [z, dz] tokens, no reranker (stage 1 of the transition model).
 
 Note that the mean of z[t + 1] - z[t] telescopes to (z[T] - z[1]) / (T - 1), and
 the model's input LayerNorm removes that scale, so mean_transition and

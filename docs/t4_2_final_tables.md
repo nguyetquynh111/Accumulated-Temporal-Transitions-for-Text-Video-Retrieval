@@ -41,8 +41,8 @@ shown in percentage points.
 | CLIP baseline | N/A | 4.01% | 33.51% | N/A |
 | Pooled baseline | 42,43,44 | 9.29% ± 0.29 pp | 70.76% ± 0.41 pp | 61.09% ± 0.22 pp |
 | Transition model | 42,43,44 | 9.87% ± 0.19 pp | 77.06% ± 0.14 pp | 73.93% ± 0.78 pp |
-| E1: State-only reranker | 42,43,44 | 10.57% ± 0.57 pp | 76.96% ± 0.25 pp | 72.12% ± 1.17 pp |
-| E2: States + transitions | 42,43,44 | 10.89% ± 0.16 pp | 78.06% ± 0.13 pp | 75.86% ± 1.13 pp |
+| State-only reranker | 42,43,44 | 10.57% ± 0.57 pp | 76.96% ± 0.25 pp | 72.12% ± 1.17 pp |
+| States + transitions | 42,43,44 | 10.89% ± 0.16 pp | 78.06% ± 0.13 pp | 75.86% ± 1.13 pp |
 
 **Evaluation query counts:** Full retrieval = 12,389; hard-negative = 12,389; action-contrast = 3,793.
 
@@ -74,7 +74,7 @@ Standard deviations are reported in percentage points.
 | Full transition without query conditioning | 42,43,44 | 10.35% ± 0.31 pp | 77.06% ± 0.16 pp | 74.53% ± 1.15 pp |
 | State-only without query conditioning | 42,43,44 | 10.03% ± 0.46 pp | 75.93% ± 0.65 pp | 70.94% ± 1.89 pp |
 
-**Note:** The "No transition" ablation is different from the matched E1 state-only baseline. E1 is independently trained using the same model architecture as E2, with the temporal-transition channel set to zero. The main E1/E2 comparison is reported in Sections 3 and 6.
+**Note:** The "No transition" ablation is different from the matched states-only model. The states-only model is independently trained using the same model architecture as the transition model, with the temporal-transition channel set to zero. The main transition vs. states-only comparison is reported in Sections 3 and 6.
 
 **Evaluation query counts:** Full retrieval = 12,389; hard-negative = 12,389; action-contrast = 3,793.
 
@@ -115,15 +115,15 @@ should be checked before calculating a forward-versus-reverse difference.
 generated from saved reverse-time experiment JSON files.
 
 
-## 6. E1 vs. E2 Statistical Significance
+## 6. Transition vs. States-Only Statistical Significance
 
 **Dataset:** Something-Something V2
 
 **Split:** Test
 
-**E1:** State-only reranker
+**States-only model:** State-only reranker
 
-**E2:** States + temporal transitions reranker
+**Transition model:** States + temporal transitions reranker
 
 **Seeds:** 42, 43, 44
 
@@ -131,7 +131,7 @@ generated from saved reverse-time experiment JSON files.
 
 ### 6.1 Overall Performance
 
-| Evaluation Setting | Queries | E1 R@1 | E2 R@1 | E2 - E1 | Criterion Met |
+| Evaluation Setting | Queries | States-only R@1 | Transition R@1 | Transition − states-only | Criterion Met |
 |---|---:|---:|---:|---:|---|
 | Full retrieval | 12,389 | 10.57% | 10.89% | +0.31 pp | No |
 | Hard-negative | 12,389 | 76.96% | 78.06% | +1.10 pp | Yes |
@@ -142,7 +142,7 @@ Differences are expressed in percentage points (pp).
 
 ### 6.2 Per-Seed Paired-Bootstrap Results
 
-| Evaluation Setting | Seed | E2 - E1 (pp) | 95% CI (pp) | Queries |
+| Evaluation Setting | Seed | Transition − states-only (pp) | 95% CI (pp) | Queries |
 |---|---:|---:|---|---:|
 | Full retrieval | 42 | -0.0081 | [-0.5892, 0.5812] | 12,389 |
 | Full retrieval | 43 | +0.9363 | [0.3794, 1.5013] | 12,389 |
@@ -157,7 +157,7 @@ Differences are expressed in percentage points (pp).
 ### 6.3 Interpretation
 
 The action-contrast results satisfy the project's primary
-statistical criterion: E2 improves Recall@1 over E1 for
+statistical criterion: the transition model improves Recall@1 over the states-only model for
 all three seeds, with each paired-bootstrap 95% confidence
 interval excluding zero.
 
@@ -171,5 +171,5 @@ The strongest supported conclusion is that temporal
 transitions improve action-sensitive retrieval under
 the evaluated conditions.
 
-**Source:** `outputs/results/e1_e2_paired_bootstrap.json`
+**Source:** `outputs/results/transition_vs_state_only_paired_bootstrap.json`
 and `outputs/results/comparison_table.csv`.

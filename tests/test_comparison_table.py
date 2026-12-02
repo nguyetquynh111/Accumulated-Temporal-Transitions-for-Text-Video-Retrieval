@@ -10,12 +10,12 @@ from src.eval.evaluate import (
 
 
 def test_build_comparison_table(tmp_path):
-    e2_name = "two_stage_token_reranker"
-    e1_name = "two_stage_token_reranker_state_only"
+    transition_name = "two_stage_token_reranker"
+    state_only_name = "two_stage_token_reranker_state_only"
 
     model_results = {
-        e2_name: [0.70, 0.75, 0.80],
-        e1_name: [0.60, 0.65, 0.70],
+        transition_name: [0.70, 0.75, 0.80],
+        state_only_name: [0.60, 0.65, 0.70],
     }
 
     result_paths = []
@@ -62,34 +62,34 @@ def test_build_comparison_table(tmp_path):
 
     by_model = {row["model"]: row for row in rows}
 
-    e2 = by_model[e2_name]
-    e1 = by_model[e1_name]
+    transition = by_model[transition_name]
+    state_only = by_model[state_only_name]
 
-    assert e2["seeds"] == "42,43,44"
-    assert e2["num_runs"] == "3"
+    assert transition["seeds"] == "42,43,44"
+    assert transition["num_runs"] == "3"
 
-    assert float(e2["action_contrast_recall@1_mean"]) == 0.75
-    assert float(e1["action_contrast_recall@1_mean"]) == 0.65
+    assert float(transition["action_contrast_recall@1_mean"]) == 0.75
+    assert float(state_only["action_contrast_recall@1_mean"]) == 0.65
 
-    assert float(e2["action_contrast_recall@1_std"]) == 0.05
+    assert float(transition["action_contrast_recall@1_std"]) == 0.05
 
     for seed in (42, 43, 44):
-        column = f"e2_minus_e1_action_contrast_recall@1_pp_seed{seed}"
-        assert float(e2[column]) == 10.0
+        column = f"transition_minus_state_only_action_contrast_recall@1_pp_seed{seed}"
+        assert float(transition[column]) == 10.0
 
-    assert e2["full_mrr_mean"] == "N/A"
+    assert transition["full_mrr_mean"] == "N/A"
 
 
 def test_paired_bootstrap_recall_at_1():
 
-    e1_rows = [
+    state_only_rows = [
         {"query_id": "q1", "action_contrast_rank": 2},
         {"query_id": "q2", "action_contrast_rank": 1},
         {"query_id": "q3", "action_contrast_rank": 3},
         {"query_id": "q4", "action_contrast_rank": 1},
     ]
 
-    e2_rows = [
+    transition_rows = [
         {"query_id": "q1", "action_contrast_rank": 1},
         {"query_id": "q2", "action_contrast_rank": 1},
         {"query_id": "q3", "action_contrast_rank": 1},
@@ -97,8 +97,8 @@ def test_paired_bootstrap_recall_at_1():
     ]
 
     result = paired_bootstrap_recall_at_1(
-        e1_rows,
-        e2_rows,
+        state_only_rows,
+        transition_rows,
         n_bootstrap=1000,
         seed=42,
     )
@@ -111,8 +111,8 @@ def test_paired_bootstrap_recall_at_1():
     assert result["ci_high_pp"] >= 50.0
 
     repeated_result = paired_bootstrap_recall_at_1(
-        e1_rows,
-        e2_rows,
+        state_only_rows,
+        transition_rows,
         n_bootstrap=1000,
         seed=42,
     )
@@ -121,43 +121,43 @@ def test_paired_bootstrap_recall_at_1():
 
 
 def test_paired_bootstrap_invalid_data():
-    e1_rows = [
+    state_only_rows = [
         {"query_id": "q1", "action_contrast_rank": 2},
         {"query_id": "q2", "action_contrast_rank": 1},
     ]
 
-    e2_wrong_queries = [
+    transition_wrong_queries = [
         {"query_id": "q1", "action_contrast_rank": 1},
         {"query_id": "q3", "action_contrast_rank": 1},
     ]
 
     with pytest.raises(ValueError, match="same query IDs"):
-        paired_bootstrap_recall_at_1(e1_rows, e2_wrong_queries)
+        paired_bootstrap_recall_at_1(state_only_rows, transition_wrong_queries)
 
-    e2_invalid_rank = [
+    transition_invalid_rank = [
         {"query_id": "q1", "action_contrast_rank": 0},
         {"query_id": "q2", "action_contrast_rank": 1},
     ]
 
     with pytest.raises(ValueError, match="Invalid rank"):
-        paired_bootstrap_recall_at_1(e1_rows, e2_invalid_rank)
+        paired_bootstrap_recall_at_1(state_only_rows, transition_invalid_rank)
 
-    e2_missing_rank = [
+    transition_missing_rank = [
         {"query_id": "q1", "action_contrast_rank": None},
         {"query_id": "q2", "action_contrast_rank": 1},
     ]
 
     with pytest.raises(ValueError, match="Missing matched rank"):
-        paired_bootstrap_recall_at_1(e1_rows, e2_missing_rank)
+        paired_bootstrap_recall_at_1(state_only_rows, transition_missing_rank)
 
 
 def test_comparison_table_with_bootstrap_files(tmp_path):
-    e1_name = "two_stage_token_reranker_state_only"
-    e2_name = "two_stage_token_reranker"
+    state_only_name = "two_stage_token_reranker_state_only"
+    transition_name = "two_stage_token_reranker"
 
     model_data = {
-        e1_name: [2, 1, 2, 1],
-        e2_name: [1, 1, 1, 1],
+        state_only_name: [2, 1, 2, 1],
+        transition_name: [1, 1, 1, 1],
     }
 
     result_paths = []
@@ -207,21 +207,21 @@ def test_comparison_table_with_bootstrap_files(tmp_path):
 
     by_model = {row["model"]: row for row in rows}
 
-    e2 = by_model[e2_name]
+    transition = by_model[transition_name]
 
-    difference_column = "e2_minus_e1_action_contrast_recall@1_pp_seed42"
+    difference_column = "transition_minus_state_only_action_contrast_recall@1_pp_seed42"
 
-    low_column = "e2_minus_e1_action_contrast_recall@1_ci_low_pp_seed42"
-    high_column = "e2_minus_e1_action_contrast_recall@1_ci_high_pp_seed42"
+    low_column = "transition_minus_state_only_action_contrast_recall@1_ci_low_pp_seed42"
+    high_column = "transition_minus_state_only_action_contrast_recall@1_ci_high_pp_seed42"
 
-    count_column = "e2_minus_e1_action_contrast_num_queries_seed42"
+    count_column = "transition_minus_state_only_action_contrast_num_queries_seed42"
 
-    assert float(e2[difference_column]) == 50.0
+    assert float(transition[difference_column]) == 50.0
 
-    assert e2[low_column] != "N/A"
-    assert e2[high_column] != "N/A"
+    assert transition[low_column] != "N/A"
+    assert transition[high_column] != "N/A"
 
-    assert float(e2[low_column]) <= 50.0
-    assert float(e2[high_column]) >= 50.0
+    assert float(transition[low_column]) <= 50.0
+    assert float(transition[high_column]) >= 50.0
 
-    assert int(e2[count_column]) == 4
+    assert int(transition[count_column]) == 4

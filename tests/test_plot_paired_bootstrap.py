@@ -8,7 +8,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts/plot_paired_bootstrap.py"
-SOURCE = ROOT / "outputs/results/e1_e2_paired_bootstrap.json"
+SOURCE = ROOT / "outputs/results/transition_vs_state_only_paired_bootstrap.json"
 
 
 def run_plot(input_path, output_dir):

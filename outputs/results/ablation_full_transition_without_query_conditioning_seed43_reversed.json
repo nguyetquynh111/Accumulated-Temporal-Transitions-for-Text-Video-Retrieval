@@ -34,7 +34,7 @@
   },
   "action_contrast_skipped": 0,
   "best_epoch": 20,
-  "checkpoint_path": "/home/qtnguy50/Accumulated-Temporal-Transitions-for-Text-Video-Retrieval/outputs/pr6_t33_ablations/checkpoints/ablation_full_transition_without_query_conditioning_seed43_best.pt",
+  "checkpoint_path": "/home/qtnguy50/Accumulated-Temporal-Transitions-for-Text-Video-Retrieval/outputs/vjepa_model_runs/checkpoints/ablation_full_transition_without_query_conditioning_seed43_best.pt",
   "command": "/home/qtnguy50/attvr-pr6-worktree/src/models/baselines/vjepa_baseline.py --variant full_transition_without_query_conditioning --seeds 42 43 44 --reverse-time",
   "epochs_run": 25,
   "full": {

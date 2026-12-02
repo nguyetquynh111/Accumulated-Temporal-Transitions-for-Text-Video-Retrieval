@@ -13,15 +13,15 @@ two stages: the encoder first, then the matcher on the frozen encoder.
 **Experiment.** The question is answered by a matched comparison on
 Something-Something V2 (SSv2):
 
-- **E2 (proposed):** tokens `[z[t], Δz[t]]`.
-- **E1 (control):** the same model, data, training, and seeds, with tokens
+- **Transition model (proposed):** tokens `[z[t], Δz[t]]`.
+- **States-only model (control):** the same model, data, training, and seeds, with tokens
   `[z[t], 0]`. Only `Δz` differs.
 
 Both are evaluated on full retrieval (12,389 test videos), a hard-negative set,
 and an action-contrast set (opposite-action distractors).
 
 **Answer (seeds 42, 43, 44).** Yes for action-sensitive retrieval:
-action-contrast Recall@1 rises from 72.1% (E1) to 75.9% (E2), and the
+action-contrast Recall@1 rises from 72.1% (states only) to 75.9% (transition model), and the
 paired-bootstrap 95% CI is above zero for every seed. Hard-negative Recall@1
 rises from 77.0% to 78.1%. On full retrieval there is no reliable gain
 (MRR 19.5 → 19.9).
@@ -77,18 +77,18 @@ again; finished videos are skipped.
 ### 3.2 Baselines and ablations
 
 ```bash
-python -m src.models.baselines.clip_baseline                                          # B1: CLIP
+python -m src.models.baselines.clip_baseline                                          # CLIP baseline
 python -m src.models.baselines.vjepa_baseline --variant pooled all_ablations --seeds 42 43 44
 python -m src.models.baselines.vjepa_baseline --variant all_ablations --reverse-time --seeds 42 43 44
 ```
 
-The second command trains B2 (pooled V-JEPA) and the six ablations. One of them,
-`full_transition_without_query_conditioning`, is stage 1 of E2.
+The second command trains the V-JEPA baseline (pooled states) and the six ablations. One of them,
+`full_transition_without_query_conditioning`, is stage 1 of the transition model.
 
-### 3.3 Main experiment: E1 vs E2
+### 3.3 Main experiment: transition model vs. states-only model
 
 ```bash
-# E1 stage 1: states-only encoder
+# States-only model, stage 1: states-only encoder
 for seed in 42 43 44; do
   python -m src.models.transition_model.pipelines.train --seed "$seed" \
     --run-name ablation_state_only_without_query_conditioning \
@@ -96,7 +96,7 @@ for seed in 42 43 44; do
 done
 python -m src.models.transition_model.pipelines.evaluate --run-name ablation_state_only_without_query_conditioning
 
-# Stage 2: token-level matcher for E2 and E1, then reverse-time evaluation
+# Stage 2: token-level matcher for both models, then reverse-time evaluation
 for encoder in full_transition state_only; do
   python -m src.models.transition_model.pipelines.train_token_reranker --encoder "$encoder" --seeds 42 43 44
   python -m src.models.transition_model.pipelines.train_token_reranker --encoder "$encoder" --reverse-time --seeds 42 43 44
@@ -112,21 +112,26 @@ done
 python -m src.models.transition_model.pipelines.evaluate
 ```
 
-### 3.5 Tables, statistics, and paper (CPU)
+### 3.5 Tables, statistics, and figures (CPU)
 
 ```bash
-# Error analysis and example figures
-python -m src.models.baselines.error_analysis --figure-dir outputs/results/qualitative
+R=outputs/results
+
+# Error analysis and example figures (CLIP, V-JEPA, states-only and transition models, seed 42)
+python -m src.models.baselines.error_analysis --figure-dir $R/qualitative --rankings \
+  $R/rankings_clip_baseline.jsonl $R/rankings_vjepa_baseline_seed42.jsonl \
+  $R/rankings_two_stage_token_reranker_state_only_seed42.jsonl $R/rankings_two_stage_token_reranker_seed42.jsonl
 
 # Comparison table (mean ± std over seeds)
-R=outputs/results
 python -m src.eval.evaluate \
   $(ls $R/{clip_baseline,vjepa_baseline,ablation_,transition_model,two_stage_}*.json | grep -v _reversed) \
   --output $R/comparison_table.csv
 
-# E1 vs E2 paired bootstrap + LaTeX tables, then the PDF
+# Transition vs. states-only paired bootstrap + LaTeX tables (outputs/reports/latex_tables/)
 python -m src.models.transition_model.pipelines.report
-cd paper && latexmk -pdf main.tex
+
+# Paired-bootstrap figure (outputs/figures/; needs matplotlib)
+python scripts/plot_paired_bootstrap.py
 ```
 
 The comparison table and `report.py` read the results already in Git, so they
@@ -145,8 +150,8 @@ Submit from the repository root, in this order, waiting for each job to finish:
 ```bash
 bash scripts/submit_single_stage.sh            # 3.1 features + 3.4 single-stage model
 bash scripts/submit_baselines.sh               # 3.2 baselines and ablations
-sbatch scripts/train_token_matcher.sbatch --encoder full_transition --seeds 42 43 44   # E2 stage 2
-bash scripts/submit_main_experiment.sh         # 3.3 E1, E1/E2 evaluation, reverse time
+sbatch scripts/train_token_matcher.sbatch --encoder full_transition --seeds 42 43 44   # transition model, stage 2
+bash scripts/submit_main_experiment.sh         # 3.3 states-only model, evaluation of both, reverse time
 sbatch scripts/build_tables.sbatch             # 3.5 comparison table and error analysis
 ```
 
@@ -163,11 +168,11 @@ Jobs activate the `attvr` env through `scripts/env.sh` (change it with
 | `data/videos/` | SSv2 videos | no |
 | `outputs/features/`, `outputs/checkpoints/` | Features and trained models | no |
 | `outputs/results/*.json` | Metrics for every model and seed | yes |
-| `outputs/results/per_query_*.jsonl` | Per-query ranks (E1/E2 in Git, others not) | partly |
+| `outputs/results/clip_baseline_action_contrast.md` | CLIP baseline action-contrast table | yes |
+| `outputs/results/per_query_*.jsonl` | Per-query ranks (main-experiment runs in Git, others not) | partly |
 | `outputs/results/rankings_*.jsonl` | Top retrieved videos per query | no |
 | `outputs/results/qualitative/` | Error-analysis figures | yes |
 | `outputs/reports/` | Result write-ups | yes |
-| `paper/` | LaTeX paper; `paper/generated/` is written by `report.py` | yes |
 | `logs/` | Training logs (Slurm `.out` files are not in Git) | partly |
 
 Each metrics JSON reports Recall@1/5/10, MRR, and mAP in three settings:
@@ -203,4 +208,4 @@ python -m pytest
 - [docs/PRD.md](docs/PRD.md): goals and success criterion
 - [docs/Tickets.md](docs/Tickets.md): tasks and data formats
 - [docs/OWNERS.md](docs/OWNERS.md): who owns which folder
-- [outputs/reports/t3_2_statistical_results.md](outputs/reports/t3_2_statistical_results.md): E1 vs E2 statistics
+- [outputs/reports/transition_vs_state_only_statistics.md](outputs/reports/transition_vs_state_only_statistics.md): transition vs. states-only statistics
