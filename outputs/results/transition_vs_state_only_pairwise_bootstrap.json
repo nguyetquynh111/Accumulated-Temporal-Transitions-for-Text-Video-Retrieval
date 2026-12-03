@@ -1,0 +1,643 @@
+{
+  "metric": "pairwise accuracy, pair-weighted: share of (target, negative) pairs where the target scores higher; a tie counts as half (evaluator rule); percent",
+  "method": "paired query-level bootstrap per training seed: eligible queries drawn with replacement, all pairs of a drawn query kept, same draw for both models; percentile 95% CI; numpy default_rng(bootstrap_seed), as paired_bootstrap_recall_at_1",
+  "note": "exploratory subgroup analysis; consistent_improvement (every seed's CI above zero) is not adjusted for multiple comparisons",
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "bootstrap_samples": 10000,
+  "bootstrap_seed": 42,
+  "state_only_run": "two_stage_token_reranker_state_only",
+  "transition_run": "two_stage_token_reranker",
+  "checks": {
+    "seeds": {
+      "42": {
+        "state_only_vs_candidate_files": {
+          "scored_rows": 16182,
+          "mismatched_rows": 0,
+          "unscored_rows": 0,
+          "examples": []
+        },
+        "transition_vs_candidate_files": {
+          "scored_rows": 16182,
+          "mismatched_rows": 0,
+          "unscored_rows": 0,
+          "examples": []
+        },
+        "same_rows_both_models": true,
+        "negative_types_vs_annotations": {
+          "hard_negative/other_action": {
+            "negatives": 27652,
+            "disagreements": 0
+          },
+          "hard_negative/same_objects": {
+            "negatives": 78459,
+            "disagreements": 0
+          },
+          "hard_negative/opposite_action": {
+            "negatives": 5390,
+            "disagreements": 0
+          },
+          "action_contrast/opposite_action": {
+            "negatives": 34137,
+            "disagreements": 0
+          }
+        },
+        "saved_pairwise_accuracy": {
+          "state_only/Opposite action, same primary object": {
+            "saved": 0.8200371057513914,
+            "recomputed": 0.8200371057513914,
+            "abs_diff": 0.0,
+            "num_pairs": 5390,
+            "saved_num_negatives": 5390,
+            "num_queries": 1688,
+            "saved_num_queries": 1688,
+            "ties": 0
+          },
+          "transition/Opposite action, same primary object": {
+            "saved": 0.8573283858998144,
+            "recomputed": 0.8573283858998144,
+            "abs_diff": 0.0,
+            "num_pairs": 5390,
+            "saved_num_negatives": 5390,
+            "num_queries": 1688,
+            "saved_num_queries": 1688,
+            "ties": 0
+          },
+          "state_only/Different action, shared object": {
+            "saved": 0.9446844848901974,
+            "recomputed": 0.9446844848901974,
+            "abs_diff": 0.0,
+            "num_pairs": 78459,
+            "saved_num_negatives": 78459,
+            "num_queries": 10511,
+            "saved_num_queries": 10511,
+            "ties": 0
+          },
+          "transition/Different action, shared object": {
+            "saved": 0.9454619610242292,
+            "recomputed": 0.9454619610242292,
+            "abs_diff": 0.0,
+            "num_pairs": 78459,
+            "saved_num_negatives": 78459,
+            "num_queries": 10511,
+            "saved_num_queries": 10511,
+            "ties": 0
+          },
+          "state_only/Other actions": {
+            "saved": 0.9857876464631853,
+            "recomputed": 0.9857876464631853,
+            "abs_diff": 0.0,
+            "num_pairs": 27652,
+            "saved_num_negatives": 27652,
+            "num_queries": 4085,
+            "saved_num_queries": 4085,
+            "ties": 0
+          },
+          "transition/Other actions": {
+            "saved": 0.985968465210473,
+            "recomputed": 0.985968465210473,
+            "abs_diff": 0.0,
+            "num_pairs": 27652,
+            "saved_num_negatives": 27652,
+            "num_queries": 4085,
+            "saved_num_queries": 4085,
+            "ties": 0
+          },
+          "state_only/Action-contrast negatives": {
+            "saved": 0.9247444122213434,
+            "recomputed": 0.9247444122213434,
+            "abs_diff": 0.0,
+            "num_pairs": 34137,
+            "saved_num_negatives": 34137,
+            "num_queries": 3793,
+            "saved_num_queries": 3793,
+            "ties": 0
+          },
+          "transition/Action-contrast negatives": {
+            "saved": 0.9390690453173975,
+            "recomputed": 0.9390690453173975,
+            "abs_diff": 0.0,
+            "num_pairs": 34137,
+            "saved_num_negatives": 34137,
+            "num_queries": 3793,
+            "saved_num_queries": 3793,
+            "ties": 0
+          }
+        }
+      },
+      "43": {
+        "state_only_vs_candidate_files": {
+          "scored_rows": 16182,
+          "mismatched_rows": 0,
+          "unscored_rows": 0,
+          "examples": []
+        },
+        "transition_vs_candidate_files": {
+          "scored_rows": 16182,
+          "mismatched_rows": 0,
+          "unscored_rows": 0,
+          "examples": []
+        },
+        "same_rows_both_models": true,
+        "negative_types_vs_annotations": {
+          "hard_negative/other_action": {
+            "negatives": 27652,
+            "disagreements": 0
+          },
+          "hard_negative/same_objects": {
+            "negatives": 78459,
+            "disagreements": 0
+          },
+          "hard_negative/opposite_action": {
+            "negatives": 5390,
+            "disagreements": 0
+          },
+          "action_contrast/opposite_action": {
+            "negatives": 34137,
+            "disagreements": 0
+          }
+        },
+        "saved_pairwise_accuracy": {
+          "state_only/Opposite action, same primary object": {
+            "saved": 0.8024118738404453,
+            "recomputed": 0.8024118738404453,
+            "abs_diff": 0.0,
+            "num_pairs": 5390,
+            "saved_num_negatives": 5390,
+            "num_queries": 1688,
+            "saved_num_queries": 1688,
+            "ties": 0
+          },
+          "transition/Opposite action, same primary object": {
+            "saved": 0.8487940630797773,
+            "recomputed": 0.8487940630797773,
+            "abs_diff": 0.0,
+            "num_pairs": 5390,
+            "saved_num_negatives": 5390,
+            "num_queries": 1688,
+            "saved_num_queries": 1688,
+            "ties": 0
+          },
+          "state_only/Different action, shared object": {
+            "saved": 0.9443403561095604,
+            "recomputed": 0.9443403561095604,
+            "abs_diff": 0.0,
+            "num_pairs": 78459,
+            "saved_num_negatives": 78459,
+            "num_queries": 10511,
+            "saved_num_queries": 10511,
+            "ties": 0
+          },
+          "transition/Different action, shared object": {
+            "saved": 0.9455001975554111,
+            "recomputed": 0.9455001975554111,
+            "abs_diff": 0.0,
+            "num_pairs": 78459,
+            "saved_num_negatives": 78459,
+            "num_queries": 10511,
+            "saved_num_queries": 10511,
+            "ties": 0
+          },
+          "state_only/Other actions": {
+            "saved": 0.9860407927093882,
+            "recomputed": 0.9860407927093882,
+            "abs_diff": 0.0,
+            "num_pairs": 27652,
+            "saved_num_negatives": 27652,
+            "num_queries": 4085,
+            "saved_num_queries": 4085,
+            "ties": 0
+          },
+          "transition/Other actions": {
+            "saved": 0.9874150151887747,
+            "recomputed": 0.9874150151887747,
+            "abs_diff": 0.0,
+            "num_pairs": 27652,
+            "saved_num_negatives": 27652,
+            "num_queries": 4085,
+            "saved_num_queries": 4085,
+            "ties": 0
+          },
+          "state_only/Action-contrast negatives": {
+            "saved": 0.9185048481120193,
+            "recomputed": 0.9185048481120193,
+            "abs_diff": 0.0,
+            "num_pairs": 34137,
+            "saved_num_negatives": 34137,
+            "num_queries": 3793,
+            "saved_num_queries": 3793,
+            "ties": 0
+          },
+          "transition/Action-contrast negatives": {
+            "saved": 0.9352901543779477,
+            "recomputed": 0.9352901543779477,
+            "abs_diff": 0.0,
+            "num_pairs": 34137,
+            "saved_num_negatives": 34137,
+            "num_queries": 3793,
+            "saved_num_queries": 3793,
+            "ties": 0
+          }
+        }
+      },
+      "44": {
+        "state_only_vs_candidate_files": {
+          "scored_rows": 16182,
+          "mismatched_rows": 0,
+          "unscored_rows": 0,
+          "examples": []
+        },
+        "transition_vs_candidate_files": {
+          "scored_rows": 16182,
+          "mismatched_rows": 0,
+          "unscored_rows": 0,
+          "examples": []
+        },
+        "same_rows_both_models": true,
+        "negative_types_vs_annotations": {
+          "hard_negative/other_action": {
+            "negatives": 27652,
+            "disagreements": 0
+          },
+          "hard_negative/same_objects": {
+            "negatives": 78459,
+            "disagreements": 0
+          },
+          "hard_negative/opposite_action": {
+            "negatives": 5390,
+            "disagreements": 0
+          },
+          "action_contrast/opposite_action": {
+            "negatives": 34137,
+            "disagreements": 0
+          }
+        },
+        "saved_pairwise_accuracy": {
+          "state_only/Opposite action, same primary object": {
+            "saved": 0.8179962894248608,
+            "recomputed": 0.8179962894248608,
+            "abs_diff": 0.0,
+            "num_pairs": 5390,
+            "saved_num_negatives": 5390,
+            "num_queries": 1688,
+            "saved_num_queries": 1688,
+            "ties": 0
+          },
+          "transition/Opposite action, same primary object": {
+            "saved": 0.8335807050092764,
+            "recomputed": 0.8335807050092764,
+            "abs_diff": 0.0,
+            "num_pairs": 5390,
+            "saved_num_negatives": 5390,
+            "num_queries": 1688,
+            "saved_num_queries": 1688,
+            "ties": 0
+          },
+          "state_only/Different action, shared object": {
+            "saved": 0.9438432812041958,
+            "recomputed": 0.9438432812041958,
+            "abs_diff": 0.0,
+            "num_pairs": 78459,
+            "saved_num_negatives": 78459,
+            "num_queries": 10511,
+            "saved_num_queries": 10511,
+            "ties": 0
+          },
+          "transition/Different action, shared object": {
+            "saved": 0.9461119820543213,
+            "recomputed": 0.9461119820543213,
+            "abs_diff": 0.0,
+            "num_pairs": 78459,
+            "saved_num_negatives": 78459,
+            "num_queries": 10511,
+            "saved_num_queries": 10511,
+            "ties": 0
+          },
+          "state_only/Other actions": {
+            "saved": 0.986836395197454,
+            "recomputed": 0.986836395197454,
+            "abs_diff": 0.0,
+            "num_pairs": 27652,
+            "saved_num_negatives": 27652,
+            "num_queries": 4085,
+            "saved_num_queries": 4085,
+            "ties": 0
+          },
+          "transition/Other actions": {
+            "saved": 0.9874150151887747,
+            "recomputed": 0.9874150151887747,
+            "abs_diff": 0.0,
+            "num_pairs": 27652,
+            "saved_num_negatives": 27652,
+            "num_queries": 4085,
+            "saved_num_queries": 4085,
+            "ties": 0
+          },
+          "state_only/Action-contrast negatives": {
+            "saved": 0.9257989864370039,
+            "recomputed": 0.9257989864370039,
+            "abs_diff": 0.0,
+            "num_pairs": 34137,
+            "saved_num_negatives": 34137,
+            "num_queries": 3793,
+            "saved_num_queries": 3793,
+            "ties": 0
+          },
+          "transition/Action-contrast negatives": {
+            "saved": 0.9329173623927117,
+            "recomputed": 0.9329173623927117,
+            "abs_diff": 0.0,
+            "num_pairs": 34137,
+            "saved_num_negatives": 34137,
+            "num_queries": 3793,
+            "saved_num_queries": 3793,
+            "ties": 0
+          }
+        }
+      }
+    }
+  },
+  "per_seed": [
+    {
+      "category": "Opposite action, same primary object",
+      "candidate_set": "hard_negative",
+      "negative_type": "opposite_action",
+      "seed": 42,
+      "num_queries": 1688,
+      "num_pairs": 5390,
+      "state_only_accuracy_pp": 82.00371057513915,
+      "transition_accuracy_pp": 85.73283858998144,
+      "delta_pp": 3.7291280148423005,
+      "ci95_low_pp": 2.2822522519950033,
+      "ci95_high_pp": 5.2127321646181635,
+      "ties_state_only": 0,
+      "ties_transition": 0,
+      "state_only_strict_accuracy_pp": 82.00371057513915,
+      "transition_strict_accuracy_pp": 85.73283858998144,
+      "bootstrap_samples": 10000,
+      "bootstrap_seed": 42
+    },
+    {
+      "category": "Different action, shared object",
+      "candidate_set": "hard_negative",
+      "negative_type": "same_objects",
+      "seed": 42,
+      "num_queries": 10511,
+      "num_pairs": 78459,
+      "state_only_accuracy_pp": 94.46844848901975,
+      "transition_accuracy_pp": 94.54619610242293,
+      "delta_pp": 0.07774761340317873,
+      "ci95_low_pp": -0.12739698832066995,
+      "ci95_high_pp": 0.2846559940437551,
+      "ties_state_only": 0,
+      "ties_transition": 0,
+      "state_only_strict_accuracy_pp": 94.46844848901975,
+      "transition_strict_accuracy_pp": 94.54619610242293,
+      "bootstrap_samples": 10000,
+      "bootstrap_seed": 42
+    },
+    {
+      "category": "Other actions",
+      "candidate_set": "hard_negative",
+      "negative_type": "other_action",
+      "seed": 42,
+      "num_queries": 4085,
+      "num_pairs": 27652,
+      "state_only_accuracy_pp": 98.57876464631853,
+      "transition_accuracy_pp": 98.5968465210473,
+      "delta_pp": 0.018081874728771877,
+      "ci95_low_pp": -0.1758484795657549,
+      "ci95_high_pp": 0.21312873018674677,
+      "ties_state_only": 0,
+      "ties_transition": 0,
+      "state_only_strict_accuracy_pp": 98.57876464631853,
+      "transition_strict_accuracy_pp": 98.5968465210473,
+      "bootstrap_samples": 10000,
+      "bootstrap_seed": 42
+    },
+    {
+      "category": "Action-contrast negatives",
+      "candidate_set": "action_contrast",
+      "negative_type": "all",
+      "seed": 42,
+      "num_queries": 3793,
+      "num_pairs": 34137,
+      "state_only_accuracy_pp": 92.47444122213435,
+      "transition_accuracy_pp": 93.90690453173976,
+      "delta_pp": 1.4324633096054136,
+      "ci95_low_pp": 1.0428567243753113,
+      "ci95_high_pp": 1.8279286404780735,
+      "ties_state_only": 0,
+      "ties_transition": 0,
+      "state_only_strict_accuracy_pp": 92.47444122213435,
+      "transition_strict_accuracy_pp": 93.90690453173976,
+      "bootstrap_samples": 10000,
+      "bootstrap_seed": 42
+    },
+    {
+      "category": "Opposite action, same primary object",
+      "candidate_set": "hard_negative",
+      "negative_type": "opposite_action",
+      "seed": 43,
+      "num_queries": 1688,
+      "num_pairs": 5390,
+      "state_only_accuracy_pp": 80.24118738404452,
+      "transition_accuracy_pp": 84.87940630797773,
+      "delta_pp": 4.638218923933209,
+      "ci95_low_pp": 3.1694584186204966,
+      "ci95_high_pp": 6.110224586288416,
+      "ties_state_only": 0,
+      "ties_transition": 0,
+      "state_only_strict_accuracy_pp": 80.24118738404452,
+      "transition_strict_accuracy_pp": 84.87940630797773,
+      "bootstrap_samples": 10000,
+      "bootstrap_seed": 42
+    },
+    {
+      "category": "Different action, shared object",
+      "candidate_set": "hard_negative",
+      "negative_type": "same_objects",
+      "seed": 43,
+      "num_queries": 10511,
+      "num_pairs": 78459,
+      "state_only_accuracy_pp": 94.43403561095604,
+      "transition_accuracy_pp": 94.55001975554111,
+      "delta_pp": 0.1159841445850699,
+      "ci95_low_pp": -0.08481832568756807,
+      "ci95_high_pp": 0.3109086715767517,
+      "ties_state_only": 0,
+      "ties_transition": 0,
+      "state_only_strict_accuracy_pp": 94.43403561095604,
+      "transition_strict_accuracy_pp": 94.55001975554111,
+      "bootstrap_samples": 10000,
+      "bootstrap_seed": 42
+    },
+    {
+      "category": "Other actions",
+      "candidate_set": "hard_negative",
+      "negative_type": "other_action",
+      "seed": 43,
+      "num_queries": 4085,
+      "num_pairs": 27652,
+      "state_only_accuracy_pp": 98.60407927093881,
+      "transition_accuracy_pp": 98.74150151887747,
+      "delta_pp": 0.13742224793866628,
+      "ci95_low_pp": -0.021611906300643184,
+      "ci95_high_pp": 0.30021639206956474,
+      "ties_state_only": 0,
+      "ties_transition": 0,
+      "state_only_strict_accuracy_pp": 98.60407927093881,
+      "transition_strict_accuracy_pp": 98.74150151887747,
+      "bootstrap_samples": 10000,
+      "bootstrap_seed": 42
+    },
+    {
+      "category": "Action-contrast negatives",
+      "candidate_set": "action_contrast",
+      "negative_type": "all",
+      "seed": 43,
+      "num_queries": 3793,
+      "num_pairs": 34137,
+      "state_only_accuracy_pp": 91.85048481120192,
+      "transition_accuracy_pp": 93.52901543779477,
+      "delta_pp": 1.6785306265928466,
+      "ci95_low_pp": 1.2918534141840232,
+      "ci95_high_pp": 2.068137211822949,
+      "ties_state_only": 0,
+      "ties_transition": 0,
+      "state_only_strict_accuracy_pp": 91.85048481120192,
+      "transition_strict_accuracy_pp": 93.52901543779477,
+      "bootstrap_samples": 10000,
+      "bootstrap_seed": 42
+    },
+    {
+      "category": "Opposite action, same primary object",
+      "candidate_set": "hard_negative",
+      "negative_type": "opposite_action",
+      "seed": 44,
+      "num_queries": 1688,
+      "num_pairs": 5390,
+      "state_only_accuracy_pp": 81.79962894248608,
+      "transition_accuracy_pp": 83.35807050092764,
+      "delta_pp": 1.5584415584415585,
+      "ci95_low_pp": 0.16435279253316845,
+      "ci95_high_pp": 2.9631236928926765,
+      "ties_state_only": 0,
+      "ties_transition": 0,
+      "state_only_strict_accuracy_pp": 81.79962894248608,
+      "transition_strict_accuracy_pp": 83.35807050092764,
+      "bootstrap_samples": 10000,
+      "bootstrap_seed": 42
+    },
+    {
+      "category": "Different action, shared object",
+      "candidate_set": "hard_negative",
+      "negative_type": "same_objects",
+      "seed": 44,
+      "num_queries": 10511,
+      "num_pairs": 78459,
+      "state_only_accuracy_pp": 94.38432812041958,
+      "transition_accuracy_pp": 94.61119820543213,
+      "delta_pp": 0.22687008501255432,
+      "ci95_low_pp": 0.027968823022007636,
+      "ci95_high_pp": 0.4220045425139132,
+      "ties_state_only": 0,
+      "ties_transition": 0,
+      "state_only_strict_accuracy_pp": 94.38432812041958,
+      "transition_strict_accuracy_pp": 94.61119820543213,
+      "bootstrap_samples": 10000,
+      "bootstrap_seed": 42
+    },
+    {
+      "category": "Other actions",
+      "candidate_set": "hard_negative",
+      "negative_type": "other_action",
+      "seed": 44,
+      "num_queries": 4085,
+      "num_pairs": 27652,
+      "state_only_accuracy_pp": 98.68363951974541,
+      "transition_accuracy_pp": 98.74150151887747,
+      "delta_pp": 0.05786199913207001,
+      "ci95_low_pp": -0.11970899844600781,
+      "ci95_high_pp": 0.23609621254189814,
+      "ties_state_only": 0,
+      "ties_transition": 0,
+      "state_only_strict_accuracy_pp": 98.68363951974541,
+      "transition_strict_accuracy_pp": 98.74150151887747,
+      "bootstrap_samples": 10000,
+      "bootstrap_seed": 42
+    },
+    {
+      "category": "Action-contrast negatives",
+      "candidate_set": "action_contrast",
+      "negative_type": "all",
+      "seed": 44,
+      "num_queries": 3793,
+      "num_pairs": 34137,
+      "state_only_accuracy_pp": 92.57989864370039,
+      "transition_accuracy_pp": 93.29173623927117,
+      "delta_pp": 0.7118375955707883,
+      "ci95_low_pp": 0.3515247385534757,
+      "ci95_high_pp": 1.0838679438732168,
+      "ties_state_only": 0,
+      "ties_transition": 0,
+      "state_only_strict_accuracy_pp": 92.57989864370039,
+      "transition_strict_accuracy_pp": 93.29173623927117,
+      "bootstrap_samples": 10000,
+      "bootstrap_seed": 42
+    }
+  ],
+  "summary": [
+    {
+      "category": "Opposite action, same primary object",
+      "num_queries": 1688,
+      "num_pairs": 5390,
+      "same_counts_all_seeds": true,
+      "state_only_mean_pp": 81.34817563388992,
+      "state_only_std_pp": 0.96409520648555,
+      "transition_mean_pp": 84.65677179962893,
+      "transition_std_pp": 1.2029361838550887,
+      "improvement_pp": 3.3085961657390044,
+      "consistent_improvement": true
+    },
+    {
+      "category": "Different action, shared object",
+      "num_queries": 10511,
+      "num_pairs": 78459,
+      "same_counts_all_seeds": true,
+      "state_only_mean_pp": 94.42893740679847,
+      "state_only_std_pp": 0.04229128595327103,
+      "transition_mean_pp": 94.56913802113206,
+      "transition_std_pp": 0.0364753260206023,
+      "improvement_pp": 0.14020061433359388,
+      "consistent_improvement": false
+    },
+    {
+      "category": "Other actions",
+      "num_queries": 4085,
+      "num_pairs": 27652,
+      "same_counts_all_seeds": true,
+      "state_only_mean_pp": 98.62216114566759,
+      "state_only_std_pp": 0.05472568331557245,
+      "transition_mean_pp": 98.69328318626742,
+      "transition_std_pp": 0.08351660193687524,
+      "improvement_pp": 0.07112204059983185,
+      "consistent_improvement": false
+    },
+    {
+      "category": "Action-contrast negatives",
+      "num_queries": 3793,
+      "num_pairs": 34137,
+      "same_counts_all_seeds": true,
+      "state_only_mean_pp": 92.30160822567889,
+      "state_only_std_pp": 0.3942265443344152,
+      "transition_mean_pp": 93.57588540293523,
+      "transition_std_pp": 0.3102508698438713,
+      "improvement_pp": 1.2742771772563373,
+      "consistent_improvement": true
+    }
+  ]
+}

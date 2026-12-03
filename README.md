@@ -103,7 +103,8 @@ for encoder in full_transition state_only; do
 done
 
 # Re-evaluate trained checkpoints only (no training; adds missing blocks such as
-# action_contrast.by_object_overlap to result files it reproduces)
+# action_contrast.by_object_overlap to result files it reproduces, and writes the
+# per-candidate scores pair_scores_*.jsonl)
 for encoder in full_transition state_only; do
   python -m src.models.transition_model.pipelines.train_token_reranker --encoder "$encoder" --eval-only --seeds 42 43 44
 done
@@ -136,6 +137,10 @@ python -m src.eval.evaluate \
 # Transition vs. states-only paired bootstrap + LaTeX tables (outputs/reports/latex_tables/),
 # and action-contrast pairwise accuracy by object overlap ($R/action_contrast_object_overlap.{json,md})
 python -m src.models.transition_model.pipelines.report
+
+# Pairwise accuracy by negative type with its per-seed paired bootstrap only
+# ($R/transition_vs_state_only_pairwise_*.csv/.json, outputs/reports/tab_pairwise_*.tex)
+python -m src.models.transition_model.pipelines.report --only-pairwise --output-dir outputs/reports
 
 # Paired-bootstrap figure (outputs/figures/; needs matplotlib)
 python scripts/plot_paired_bootstrap.py
@@ -177,7 +182,9 @@ Jobs activate the `attvr` env through `scripts/env.sh` (change it with
 | `outputs/results/*.json` | Metrics for every model and seed | yes |
 | `outputs/results/clip_baseline_action_contrast.md` | CLIP baseline action-contrast table | yes |
 | `outputs/results/action_contrast_object_overlap.{json,md}` | States-only vs. transition action-contrast pairwise accuracy by object overlap | yes |
+| `outputs/results/transition_vs_state_only_pairwise_*.{csv,json}` | States-only vs. transition pairwise accuracy by negative type, per-seed paired bootstrap | yes |
 | `outputs/results/per_query_*.jsonl` | Per-query ranks (main-experiment runs in Git, others not) | partly |
+| `outputs/results/pair_scores_*.jsonl` | Score of every hard-negative and action-contrast candidate (main-experiment runs in Git, others not) | partly |
 | `outputs/results/rankings_*.jsonl` | Top retrieved videos per query | no |
 | `outputs/results/qualitative/` | Error-analysis figures | yes |
 | `outputs/reports/` | Result write-ups | yes |

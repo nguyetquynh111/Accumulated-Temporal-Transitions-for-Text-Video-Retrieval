@@ -367,8 +367,20 @@ class TokenMatcherTests(unittest.TestCase):
                         encoder=encoder, checkpoint_dir=checkpoints,
                         per_query_path=root / f"per_query_{run_name}.jsonl",
                         rankings_path=root / f"rankings_{run_name}.jsonl",
+                        pair_scores_path=root / f"pair_scores_{run_name}.jsonl",
                     )
                     self.assertEqual(result["model_name"], run_name)
+                    pair_scores = [json.loads(line) for line in
+                                   (root / f"pair_scores_{run_name}.jsonl").read_text().splitlines()]
+                    contrast = [r for r in pair_scores if r["set"] == "action_contrast"]
+                    self.assertEqual(len(contrast), 1)
+                    self.assertEqual(contrast[0]["candidate_video_ids"], ["v13", "v12"])
+                    self.assertEqual(contrast[0]["negative_types"], ["opposite_action"])
+                    target, negative = contrast[0]["scores"][1], contrast[0]["scores"][0]
+                    self.assertEqual(
+                        result["action_contrast"]["by_negative_type"]["opposite_action"]["pairwise_accuracy"],
+                        1.0 if target > negative else 0.5 if target == negative else 0.0,
+                    )
                     self.assertEqual(result["video_input"], video_input)
                     self.assertEqual(result["full"]["num_candidates"], 4)
                     self.assertEqual(result["action_contrast"]["num_queries"], 1)

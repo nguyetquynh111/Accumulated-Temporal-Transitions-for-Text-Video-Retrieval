@@ -760,6 +760,9 @@ Files:
   `per_query_*.jsonl`, `rankings_*.jsonl` generated locally only
 - `src/models/transition_model/pipelines/report.py`,
   `outputs/results/action_contrast_object_overlap.{json,md}` (object-overlap breakdown)
+- `outputs/results/pair_scores_two_stage_token_reranker[_state_only]_seed<seed>.jsonl`,
+  `outputs/results/transition_vs_state_only_pairwise_{accuracy.csv,bootstrap.csv,bootstrap.json}`,
+  `outputs/reports/tab_pairwise_{accuracy,bootstrap}.tex` (pairwise-accuracy bootstrap)
 
 Inputs:
 
@@ -814,6 +817,38 @@ Acceptance criteria:
   python -m src.models.transition_model.pipelines.train_token_reranker --encoder full_transition --eval-only --seeds 42 43 44
   python -m src.models.transition_model.pipelines.train_token_reranker --encoder state_only --eval-only --seeds 42 43 44
   python -m src.models.transition_model.pipelines.report
+  ```
+- Every evaluation also writes the score of every hard-negative and
+  action-contrast candidate to `pair_scores_<run>_seed<seed>.jsonl` (one line
+  per set and query: `set`, `query_id`, `target_video_id`,
+  `candidate_video_ids`, `negative_types`, `scores`, in candidate-file order;
+  the values the saved metrics are computed from).
+- Pairwise-accuracy paired bootstrap, states-only vs. transition model, for the
+  hard-negative types `opposite_action` (opposite action, same primary object),
+  `same_objects` (different action, shared object), `other_action` (other
+  actions), and all action-contrast negatives:
+  - Inputs are checked before any statistic: both models scored the same rows
+    as the candidate files (query, target, candidates, order, types); result
+    files record the matching seed; every negative's type is recomputed from
+    the test annotations and disagreements are reported; pairwise accuracy,
+    pair and query counts recomputed from the scores reproduce the saved
+    result files (otherwise the analysis stops). Ties are counted and reported.
+  - Pairwise accuracy is pair-weighted, with the evaluator's tie rule (a tie
+    counts as half). Per training seed, 10,000 paired bootstrap resamples of
+    the eligible queries (with replacement, all pairs of a drawn query kept,
+    the same draw for both models; bootstrap seed 42, as the Recall@1
+    bootstrap), percentile 95% CI of transition minus states-only in
+    percentage points, from unrounded values. Seeds are never pooled.
+  - Outputs: `transition_vs_state_only_pairwise_bootstrap.csv` (per category
+    and seed: queries, pairs, both accuracies, difference, CI, ties) and
+    `.json` (with the checks), `transition_vs_state_only_pairwise_accuracy.csv`
+    (mean ± sample std over seeds, improvement, consistent improvement = every
+    seed's CI above zero), and the LaTeX tables `tab_pairwise_accuracy.tex` and
+    `tab_pairwise_bootstrap.tex`. The consistency criterion is exploratory and
+    not adjusted for multiple comparisons.
+
+  ```bash
+  python -m src.models.transition_model.pipelines.report --only-pairwise --output-dir outputs/reports
   ```
 
 ### T3.2 - Run Shared Evaluation and Comparison Tables

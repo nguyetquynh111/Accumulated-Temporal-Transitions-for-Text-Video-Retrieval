@@ -31,6 +31,10 @@ same primary object, other shared object, no shared object), with the tier rule
 that build_action_contrast_set uses to pick the negatives; the candidate file is
 not changed. With --eval-only an existing result file is kept, and only this
 block is added to it when the re-evaluation reproduces the saved metrics.
+The score of every candidate in the hard-negative and action-contrast sets is
+written to pair_scores_<run>_seed<seed>.jsonl (one line per set and query:
+candidate ids, negative types, and scores in candidate-file order), the input
+of the pairwise-accuracy paired bootstrap in pipelines.report.
 
     python -m src.models.transition_model.pipelines.train_token_reranker --encoder full_transition --seeds 42 43 44
     python -m src.models.transition_model.pipelines.train_token_reranker --encoder state_only --seeds 42 43 44
@@ -270,11 +274,13 @@ def object_overlap_rows(candidate_rows: list[dict], video_by_id: dict[str, dict]
 
 def evaluate_candidates(
     model, reranker, path, rows, raw_texts, feature_dir, reverse_time=False, ranks_out=None,
-    overlap_videos=None,
+    overlap_videos=None, scores_out=None,
 ):
     """Score one hard-negative-schema file with the shared evaluator; (None, 0) if missing.
 
     ranks_out, if given, is filled with query_id -> target rank in that set.
+    scores_out, if given, gets one record per scored query: its candidate row and the
+    score of every candidate, in candidate order (the values the metrics use).
     overlap_videos, if given (video_id -> annotation row), adds by_object_overlap:
     the per-type metrics with negatives labelled by object overlap.
     """
@@ -301,6 +307,14 @@ def evaluate_candidates(
         lookup.update({(query_id, v): float(x) for v, x in zip(candidates, scores)})
         if ranks_out is not None:
             ranks_out[query_id] = target_rank(scores, candidates, str(row["target_video_id"]))
+        if scores_out is not None:
+            scores_out.append({
+                "query_id": query_id,
+                "target_video_id": str(row["target_video_id"]),
+                "candidate_video_ids": candidates,
+                "negative_types": row.get("negative_types"),
+                "scores": [float(x) for x in scores],
+            })
     metrics = summarize_candidate_set(kept, lookup)
     if overlap_videos is not None:
         metrics["by_object_overlap"] = compute_hard_negative_metrics_by_type(
@@ -507,6 +521,7 @@ def evaluate_token_reranker(
     checkpoint_dir: Path = CHECKPOINT_ROOT,
     per_query_path: Path | None = None,
     rankings_path: Path | None = None,
+    pair_scores_path: Path | None = None,
     reverse_time: bool = False,
     overwrite: bool = True,
 ):
@@ -536,6 +551,7 @@ def evaluate_token_reranker(
         skipped_missing_features=skipped,
     )
     set_ranks = {}
+    pair_scores = []
     # Every test video, so --limit cannot drop a negative's annotation.
     video_by_id = {str(row["video_id"]): row for row in load_annotations(ANNOTATION_ROOT / "test.jsonl")}
     for key, path in (
@@ -543,10 +559,13 @@ def evaluate_token_reranker(
         ("action_contrast", ANNOTATION_ROOT / ACTION_CONTRAST_FILE),
     ):
         set_ranks[key] = {}
+        set_scores = []
         metrics, set_skipped = evaluate_candidates(
             model, reranker, path, rows, raw_texts, feature_dir, reverse_time,
             set_ranks[key], overlap_videos=video_by_id if key == "action_contrast" else None,
+            scores_out=set_scores,
         )
+        pair_scores += [{"set": key, **record} for record in set_scores]
         result[key] = metrics
         result[f"{key}_skipped"] = set_skipped
     save_result(result, output, overwrite)
@@ -554,6 +573,8 @@ def evaluate_token_reranker(
         save_jsonl(per_query_records(rows, scores, candidates, set_ranks), per_query_path)
     if rankings_path is not None:
         save_jsonl(ranking_records(run_name, rows, scores, candidates), rankings_path)
+    if pair_scores_path is not None:
+        save_jsonl(pair_scores, pair_scores_path)
     return result
 
 
@@ -598,6 +619,7 @@ def main() -> None:
             encoder=args.encoder, checkpoint_dir=args.checkpoint_dir,
             per_query_path=args.result_dir / f"per_query_{stem}.jsonl",
             rankings_path=args.result_dir / f"rankings_{stem}.jsonl",
+            pair_scores_path=args.result_dir / f"pair_scores_{stem}.jsonl",
             reverse_time=args.reverse_time, overwrite=not eval_only,
         )
         print(json.dumps({stem: result["full"]}, indent=2))

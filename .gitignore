@@ -218,13 +218,16 @@ tempCodeRunnerFile.py
 !/outputs/checkpoints/.gitkeep
 # Tracked for the shared tables (T3.2, T4.2): metrics JSON and CSV in
 # outputs/results/, qualitative figures, write-ups in outputs/reports/, and the
-# transition and states-only per-query ranks used by the paired bootstrap.
+# transition and states-only per-query ranks and candidate scores used by the paired bootstraps.
 # Not tracked: full rankings (~6 MB each) and the other per-query files; rebuild
 # them with the eval commands in README.
 /outputs/results/**/rankings_*.jsonl
 /outputs/results/**/per_query_*.jsonl
 !/outputs/results/per_query_two_stage_token_reranker_seed4[234].jsonl
 !/outputs/results/per_query_two_stage_token_reranker_state_only_seed4[234].jsonl
+/outputs/results/**/pair_scores_*.jsonl
+!/outputs/results/pair_scores_two_stage_token_reranker_seed4[234].jsonl
+!/outputs/results/pair_scores_two_stage_token_reranker_state_only_seed4[234].jsonl
 # Hugging Face downloads; re-downloaded on first use.
 /outputs/model_cache/
 
