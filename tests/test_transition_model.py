@@ -290,6 +290,31 @@ if __name__ == "__main__":
 
 
 class TokenMatcherTests(unittest.TestCase):
+    def test_object_overlap_follows_the_action_contrast_tiers(self):
+        from src.models.transition_model.pipelines.train_token_reranker import object_overlap_rows
+
+        videos = {
+            "t": {"objects": ["a cup", "the table"]},
+            "p": {"objects": ["[a cup]", "a box"]},       # same primary object
+            "s": {"objects": ["a pen", "The table"]},     # another shared object
+            "n": {"objects": ["a pen"]},                  # nothing shared
+            "g": {"objects": ["something", "a box"]},     # generic target primary
+            "h": {"objects": ["something", "a pen"]},
+        }
+        rows = [
+            {"query_id": "q", "target_video_id": "t", "candidate_video_ids": ["p", "t", "s", "n"],
+             "negative_types": ["opposite_action"] * 3},
+            {"query_id": "r", "target_video_id": "g", "candidate_video_ids": ["h", "g", "p"],
+             "negative_types": ["opposite_action"] * 2},
+        ]
+        relabelled = object_overlap_rows(rows, videos)
+        self.assertEqual(relabelled[0]["negative_types"],
+                         ["same_primary_object", "other_shared_object", "no_shared_object"])
+        # A generic primary object never counts as the same primary object.
+        self.assertEqual(relabelled[1]["negative_types"], ["no_shared_object", "other_shared_object"])
+        self.assertEqual(rows[0]["negative_types"], ["opposite_action"] * 3)
+        self.assertEqual(relabelled[0]["candidate_video_ids"], rows[0]["candidate_video_ids"])
+
     def test_state_only_tokens_keep_every_state_with_zero_transitions(self):
         states = np.array([[0, 0], [1, 2], [4, 4]], dtype=np.float32)
         np.testing.assert_array_equal(
@@ -347,6 +372,13 @@ class TokenMatcherTests(unittest.TestCase):
                     self.assertEqual(result["video_input"], video_input)
                     self.assertEqual(result["full"]["num_candidates"], 4)
                     self.assertEqual(result["action_contrast"]["num_queries"], 1)
+                    overlap = result["action_contrast"]["by_object_overlap"]
+                    self.assertEqual(list(overlap), ["no_shared_object"])
+                    self.assertEqual(overlap["no_shared_object"]["num_negatives"], 1)
+                    self.assertAlmostEqual(
+                        overlap["no_shared_object"]["pairwise_accuracy"],
+                        result["action_contrast"]["by_negative_type"]["opposite_action"]["pairwise_accuracy"],
+                    )
                     per_query = [json.loads(line) for line in
                                  (root / f"per_query_{run_name}.jsonl").read_text().splitlines()]
                     self.assertEqual(len(per_query), 4)
@@ -357,11 +389,18 @@ class TokenMatcherTests(unittest.TestCase):
 
                     # Eval-only reload reproduces the scores; reverse-time uses the same checkpoint.
                     model, reranker, checkpoint = tr.load_token_reranker(encoder, 42, checkpoints, "cpu")
+                    # A kept file without the overlap block gains it, and nothing else changes.
+                    saved = json.loads(output.read_text())
+                    del saved["action_contrast"]["by_object_overlap"]
+                    output.write_text(json.dumps(saved))
                     again = tr.evaluate_token_reranker(
                         model, reranker, checkpoint, output, features, "cpu",
                         encoder=encoder, checkpoint_dir=checkpoints, overwrite=False,
                     )
                     self.assertAlmostEqual(again["full"]["mrr"], result["full"]["mrr"], places=5)
+                    kept = json.loads(output.read_text())
+                    self.assertEqual(kept["action_contrast"]["by_object_overlap"].keys(), overlap.keys())
+                    self.assertEqual(kept["full"], saved["full"])
                     reverse = tr.evaluate_token_reranker(
                         model, reranker, checkpoint, root / f"{run_name}_reversed.json", features,
                         "cpu", encoder=encoder, checkpoint_dir=checkpoints, reverse_time=True,

@@ -758,6 +758,8 @@ Files:
 - `scripts/submit_main_experiment.sh`
 - `outputs/results/two_stage_token_reranker[_state_only]_seed<seed>.json`,
   `per_query_*.jsonl`, `rankings_*.jsonl` generated locally only
+- `src/models/transition_model/pipelines/report.py`,
+  `outputs/results/action_contrast_object_overlap.{json,md}` (object-overlap breakdown)
 
 Inputs:
 
@@ -794,6 +796,25 @@ Acceptance criteria:
   if the query is not in that set). `--eval-only` re-evaluates trained
   checkpoints without retraining; `--reverse-time` evaluates them with states
   reversed in time.
+- Action-contrast pairwise accuracy is also reported by object overlap between
+  the target and each opposite-action negative, in
+  `action_contrast.by_object_overlap` of each result file: `same_primary_object`,
+  `other_shared_object`, `no_shared_object`, assigned with the tier rule of
+  `build_action_contrast_set` (T2.6). `action_contrast.jsonl` is not changed;
+  the labels are computed at evaluation time from the test annotations. The
+  subgroup negative counts add up to the action-contrast total. `--eval-only`
+  adds this block to an existing result file only when the re-evaluation
+  reproduces its saved metrics; no other value in the file changes.
+- `report.py` writes the states-only vs. transition comparison per subgroup
+  (pair and query counts, mean ± std over seeds of each model, difference in
+  percentage points) to `outputs/results/action_contrast_object_overlap.json`
+  and `.md`, and `tab_overlap.tex`:
+
+  ```bash
+  python -m src.models.transition_model.pipelines.train_token_reranker --encoder full_transition --eval-only --seeds 42 43 44
+  python -m src.models.transition_model.pipelines.train_token_reranker --encoder state_only --eval-only --seeds 42 43 44
+  python -m src.models.transition_model.pipelines.report
+  ```
 
 ### T3.2 - Run Shared Evaluation and Comparison Tables
 

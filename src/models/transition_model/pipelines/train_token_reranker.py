@@ -25,7 +25,12 @@ Evaluation uses the shared metric code on the full split, the hard-negative
 set, and the action-contrast set, and writes per-query ranks
 (per_query_<run>_seed<seed>.jsonl: query_id and the target rank in each
 setting, for paired comparisons) and rankings (rankings_<run>_seed<seed>.jsonl)
-for the error analysis.
+for the error analysis. Action-contrast pairwise accuracy is also split by
+object overlap between the target and each negative (action_contrast.by_object_overlap:
+same primary object, other shared object, no shared object), with the tier rule
+that build_action_contrast_set uses to pick the negatives; the candidate file is
+not changed. With --eval-only an existing result file is kept, and only this
+block is added to it when the re-evaluation reproduces the saved metrics.
 
     python -m src.models.transition_model.pipelines.train_token_reranker --encoder full_transition --seeds 42 43 44
     python -m src.models.transition_model.pipelines.train_token_reranker --encoder state_only --seeds 42 43 44
@@ -45,7 +50,9 @@ from torch.nn import functional as F
 from torch.utils.data import DataLoader
 
 from config import ANNOTATION_ROOT, CHECKPOINT_ROOT, LOG_ROOT, RESULT_ROOT, VJEPA_FEATURE_ROOT
-from src.eval.candidate_metrics import summarize_candidate_set
+from src.data.candidate_sets import _primary_object, _row_objects
+from src.data.dataset import load_annotations
+from src.eval.candidate_metrics import compute_hard_negative_metrics_by_type, summarize_candidate_set
 from src.eval.evaluate import save_metrics
 from src.models.baselines.common import (
     build_result,
@@ -102,6 +109,10 @@ ENCODERS = {
     ),
 }
 ACTION_CONTRAST_FILE = "action_contrast.jsonl"
+# Object overlap of an action-contrast negative with its target, in the builder's tier order.
+OVERLAP_TYPES = ("same_primary_object", "other_shared_object", "no_shared_object")
+# Blocks added to a kept result file by --eval-only when the re-evaluation reproduces it.
+ADDED_BLOCKS = (("action_contrast", "by_object_overlap"),)
 DEFAULT_ENCODER = "full_transition"
 ENCODE_BATCH_SIZE = 256
 QUERY_TILE = 128
@@ -232,12 +243,40 @@ def target_rank(scores: np.ndarray, candidates: list[str], target: str) -> int:
     return int(np.where(order == candidates.index(target))[0][0]) + 1
 
 
+def object_overlap_type(target: dict, other: dict) -> str:
+    """Object overlap of a negative with the target, by the tier rule of build_action_contrast_set."""
+    primary = _primary_object(target)
+    if primary and _primary_object(other) == primary:
+        return OVERLAP_TYPES[0]
+    if _row_objects(target) & _row_objects(other):
+        return OVERLAP_TYPES[1]
+    return OVERLAP_TYPES[2]
+
+
+def object_overlap_rows(candidate_rows: list[dict], video_by_id: dict[str, dict]) -> list[dict]:
+    """Copies of candidate rows whose negative_types give each negative's object overlap."""
+    out = []
+    for row in candidate_rows:
+        target_id = str(row["target_video_id"])
+        target = video_by_id[target_id]
+        types = [
+            object_overlap_type(target, video_by_id[str(v)])
+            for v in row["candidate_video_ids"]
+            if str(v) != target_id
+        ]
+        out.append({**row, "negative_types": types})
+    return out
+
+
 def evaluate_candidates(
-    model, reranker, path, rows, raw_texts, feature_dir, reverse_time=False, ranks_out=None
+    model, reranker, path, rows, raw_texts, feature_dir, reverse_time=False, ranks_out=None,
+    overlap_videos=None,
 ):
     """Score one hard-negative-schema file with the shared evaluator; (None, 0) if missing.
 
     ranks_out, if given, is filled with query_id -> target rank in that set.
+    overlap_videos, if given (video_id -> annotation row), adds by_object_overlap:
+    the per-type metrics with negatives labelled by object overlap.
     """
     candidate_rows = read_hard_negative_rows(path, rows)
     available = {
@@ -262,7 +301,12 @@ def evaluate_candidates(
         lookup.update({(query_id, v): float(x) for v, x in zip(candidates, scores)})
         if ranks_out is not None:
             ranks_out[query_id] = target_rank(scores, candidates, str(row["target_video_id"]))
-    return summarize_candidate_set(kept, lookup), skipped
+    metrics = summarize_candidate_set(kept, lookup)
+    if overlap_videos is not None:
+        metrics["by_object_overlap"] = compute_hard_negative_metrics_by_type(
+            object_overlap_rows(kept, overlap_videos), lookup
+        )
+    return metrics, skipped
 
 
 def per_query_records(rows, scores, candidates, set_ranks) -> list[dict]:
@@ -277,8 +321,22 @@ def per_query_records(rows, scores, candidates, set_ranks) -> list[dict]:
     ]
 
 
+def add_missing_blocks(saved: dict, result: dict) -> list[str]:
+    """Copy the ADDED_BLOCKS of result into saved; return the names of those that changed."""
+    added = []
+    for setting, block in ADDED_BLOCKS:
+        new = (result.get(setting) or {}).get(block)
+        if new is not None and saved.get(setting) and saved[setting].get(block) != new:
+            saved[setting][block] = new
+            added.append(f"{setting}.{block}")
+    return added
+
+
 def save_result(result: dict, output: Path, overwrite: bool = True) -> None:
-    """Save result; with overwrite=False keep an existing file and report whether it reproduces."""
+    """Save result; with overwrite=False keep an existing file and report whether it reproduces.
+
+    A kept file that is reproduced gains the ADDED_BLOCKS of result; nothing else in it changes.
+    """
     output = Path(output)
     if overwrite or not output.exists():
         save_metrics(result, output)
@@ -292,6 +350,9 @@ def save_result(result: dict, output: Path, overwrite: bool = True) -> None:
     ]
     status = "reproduced" if diffs and max(diffs) < 1e-4 else "DIFFERS from"
     print(f"kept {output}; re-evaluation {status} it (max |diff| = {max(diffs, default=0):.2e})")
+    if status == "reproduced" and (added := add_missing_blocks(saved, result)):
+        save_metrics(saved, output)
+        print(f"added {', '.join(added)} to {output}")
 
 
 # Main functions
@@ -475,6 +536,8 @@ def evaluate_token_reranker(
         skipped_missing_features=skipped,
     )
     set_ranks = {}
+    # Every test video, so --limit cannot drop a negative's annotation.
+    video_by_id = {str(row["video_id"]): row for row in load_annotations(ANNOTATION_ROOT / "test.jsonl")}
     for key, path in (
         ("hard_negative", ANNOTATION_ROOT / "hard_negatives.jsonl"),
         ("action_contrast", ANNOTATION_ROOT / ACTION_CONTRAST_FILE),
@@ -482,7 +545,7 @@ def evaluate_token_reranker(
         set_ranks[key] = {}
         metrics, set_skipped = evaluate_candidates(
             model, reranker, path, rows, raw_texts, feature_dir, reverse_time,
-            set_ranks[key],
+            set_ranks[key], overlap_videos=video_by_id if key == "action_contrast" else None,
         )
         result[key] = metrics
         result[f"{key}_skipped"] = set_skipped

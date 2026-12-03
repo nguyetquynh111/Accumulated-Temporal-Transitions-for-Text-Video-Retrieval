@@ -9,6 +9,29 @@
         "recall@1": 0.748220406011073
       }
     },
+    "by_object_overlap": {
+      "no_shared_object": {
+        "mrr": 0.8965203166007996,
+        "num_negatives": 26690,
+        "num_queries": 3398,
+        "pairwise_accuracy": 0.9541775946047208,
+        "recall@1": 0.8319599764567392
+      },
+      "other_shared_object": {
+        "mrr": 0.9080225825309753,
+        "num_negatives": 2057,
+        "num_queries": 613,
+        "pairwise_accuracy": 0.9192999513855129,
+        "recall@1": 0.8417618270799347
+      },
+      "same_primary_object": {
+        "mrr": 0.84382164478302,
+        "num_negatives": 5390,
+        "num_queries": 1688,
+        "pairwise_accuracy": 0.8328385899814471,
+        "recall@1": 0.7434834123222749
+      }
+    },
     "coverage": {
       "negative_share_by_type": {
         "opposite_action": 1.0

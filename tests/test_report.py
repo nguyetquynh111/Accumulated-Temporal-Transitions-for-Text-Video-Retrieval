@@ -8,6 +8,7 @@ from src.models.transition_model.pipelines.report import (
     TRANSITION_RUN,
     Results,
     build_report,
+    object_overlap_comparison,
     paired_comparison,
 )
 
@@ -78,6 +79,51 @@ class ReportTest(unittest.TestCase):
         self.assertIn(r"\newcommand{\DeltaAcRone}{+50.00}", numbers)
         self.assertIn(r"\newcommand{\DeltaAcRoneLowFortytwo}", numbers)
         self.assertTrue((self.result_dir / "transition_vs_state_only_paired_bootstrap.json").exists())
+
+    def add_overlap(self, accuracy: dict[str, dict[str, float]], counts=(2, 1, 7)) -> None:
+        """Add by_object_overlap and the opposite_action block to every saved run."""
+        keys = ("same_primary_object", "other_shared_object", "no_shared_object")
+        for run in (TRANSITION_RUN, STATE_ONLY_RUN):
+            for seed in SEEDS:
+                path = self.result_dir / f"{run}_seed{seed}.json"
+                result = json.loads(path.read_text(encoding="utf-8"))
+                block = {k: {"pairwise_accuracy": accuracy[run][k], "num_negatives": n, "num_queries": n}
+                         for k, n in zip(keys, counts)}
+                total = sum(accuracy[run][k] * n for k, n in zip(keys, counts)) / 10
+                result["action_contrast"]["by_object_overlap"] = block
+                result["action_contrast"]["by_negative_type"] = {
+                    "opposite_action": {"pairwise_accuracy": total, "num_negatives": 10, "num_queries": 4}
+                }
+                path.write_text(json.dumps(result), encoding="utf-8")
+
+    def test_object_overlap_comparison(self):
+        self.assertIsNone(object_overlap_comparison(Results([self.result_dir]), seeds=SEEDS))
+        self.add_overlap({
+            TRANSITION_RUN: {"same_primary_object": 0.9, "other_shared_object": 0.8, "no_shared_object": 1.0},
+            STATE_ONLY_RUN: {"same_primary_object": 0.8, "other_shared_object": 0.8, "no_shared_object": 0.9},
+        })
+        comparison = object_overlap_comparison(Results([self.result_dir]), seeds=SEEDS)
+        same = comparison["subgroups"]["same_primary_object"]
+        self.assertEqual(same["num_negatives"], 2)
+        self.assertAlmostEqual(same["state_only"]["mean"], 80.0)
+        self.assertAlmostEqual(same["transition"]["mean"], 90.0)
+        self.assertAlmostEqual(same["difference_pp"], 10.0)
+        self.assertAlmostEqual(comparison["subgroups"]["other_shared_object"]["difference_pp"], 0.0)
+        self.assertAlmostEqual(comparison["all"]["difference_pp"], 9.0)
+
+        output_dir = self.result_dir / "generated"
+        build_report(self.result_dir, output_dir, samples=50)
+        self.assertTrue((output_dir / "tab_overlap.tex").exists())
+        self.assertIn(r"\newcommand{\TransitionAcPairPrimary}{90.0}", (output_dir / "numbers.tex").read_text())
+        table = (self.result_dir / "action_contrast_object_overlap.md").read_text(encoding="utf-8")
+        self.assertIn("| Same primary object | 2 | 2 | 80.0 ± 0.0 | 90.0 ± 0.0 | +10.0 |", table)
+        self.assertTrue((self.result_dir / "action_contrast_object_overlap.json").exists())
+
+    def test_object_overlap_counts_must_add_up(self):
+        accuracy = {k: 0.5 for k in ("same_primary_object", "other_shared_object", "no_shared_object")}
+        self.add_overlap({TRANSITION_RUN: accuracy, STATE_ONLY_RUN: accuracy}, counts=(2, 1, 6))
+        with self.assertRaises(ValueError):
+            object_overlap_comparison(Results([self.result_dir]), seeds=SEEDS)
 
     def test_saved_metrics_must_match(self):
         path = self.result_dir / f"{TRANSITION_RUN}_seed42.json"

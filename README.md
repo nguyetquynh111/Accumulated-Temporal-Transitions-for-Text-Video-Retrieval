@@ -101,6 +101,12 @@ for encoder in full_transition state_only; do
   python -m src.models.transition_model.pipelines.train_token_reranker --encoder "$encoder" --seeds 42 43 44
   python -m src.models.transition_model.pipelines.train_token_reranker --encoder "$encoder" --reverse-time --seeds 42 43 44
 done
+
+# Re-evaluate trained checkpoints only (no training; adds missing blocks such as
+# action_contrast.by_object_overlap to result files it reproduces)
+for encoder in full_transition state_only; do
+  python -m src.models.transition_model.pipelines.train_token_reranker --encoder "$encoder" --eval-only --seeds 42 43 44
+done
 ```
 
 ### 3.4 Single-stage model (for the ablation table)
@@ -127,7 +133,8 @@ python -m src.eval.evaluate \
   $(ls $R/{clip_baseline,vjepa_baseline,ablation_,transition_model,two_stage_}*.json | grep -v _reversed) \
   --output $R/comparison_table.csv
 
-# Transition vs. states-only paired bootstrap + LaTeX tables (outputs/reports/latex_tables/)
+# Transition vs. states-only paired bootstrap + LaTeX tables (outputs/reports/latex_tables/),
+# and action-contrast pairwise accuracy by object overlap ($R/action_contrast_object_overlap.{json,md})
 python -m src.models.transition_model.pipelines.report
 
 # Paired-bootstrap figure (outputs/figures/; needs matplotlib)
@@ -169,6 +176,7 @@ Jobs activate the `attvr` env through `scripts/env.sh` (change it with
 | `outputs/features/`, `outputs/checkpoints/` | Features and trained models | no |
 | `outputs/results/*.json` | Metrics for every model and seed | yes |
 | `outputs/results/clip_baseline_action_contrast.md` | CLIP baseline action-contrast table | yes |
+| `outputs/results/action_contrast_object_overlap.{json,md}` | States-only vs. transition action-contrast pairwise accuracy by object overlap | yes |
 | `outputs/results/per_query_*.jsonl` | Per-query ranks (main-experiment runs in Git, others not) | partly |
 | `outputs/results/rankings_*.jsonl` | Top retrieved videos per query | no |
 | `outputs/results/qualitative/` | Error-analysis figures | yes |
@@ -178,6 +186,11 @@ Jobs activate the `attvr` env through `scripts/env.sh` (change it with
 Each metrics JSON reports Recall@1/5/10, MRR, and mAP in three settings:
 `full` (all 12,389 test videos), `hard_negative` (target vs. up to 9 hard
 negatives), and `action_contrast` (target vs. opposite-action videos).
+For the states-only and transition models, `action_contrast.by_object_overlap`
+also gives pairwise accuracy for the negatives that share the target's primary
+object, share another object, or share no object. Results from before this
+breakdown gain it with `train_token_reranker --eval-only` (step 3.3), which
+leaves every other saved value unchanged.
 
 ## 6. Configuration
 

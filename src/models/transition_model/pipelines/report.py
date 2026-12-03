@@ -9,6 +9,8 @@ writes to --output-dir (default outputs/reports/latex_tables/):
   baselines and of the states-only and transition models;
 - tab_paired.tex: transition minus states-only Recall@1 per seed with its paired-bootstrap 95% CI;
 - tab_bytype.tex: hard-negative pairwise accuracy by negative type;
+- tab_overlap.tex: action-contrast pairwise accuracy of the states-only and
+  transition models by object overlap of target and negative;
 - tab_ablation.tex: every trained variant that has results;
 - tab_reverse.tex: sequence models evaluated with states reversed in time;
 - sec_errors.tex and tab_errors.tex, only if error_analysis.json exists (T4.1).
@@ -17,7 +19,8 @@ The transition vs. states-only confidence intervals come from the shared evaluat
 (src.eval.evaluate.paired_bootstrap_recall_at_1, T3.2): one paired bootstrap per
 seed, resampling queries paired by query_id. The success criterion of PRD
 Section 7 holds when every seed's CI excludes zero on the same side. The result
-is also written to transition_vs_state_only_paired_bootstrap.json in the first --result-dir.
+is also written to transition_vs_state_only_paired_bootstrap.json in the first --result-dir,
+and the object-overlap comparison to action_contrast_object_overlap.json and .md there.
 Nothing is recomputed from features, and the metrics recomputed from the
 per-query ranks are checked against the saved JSON.
 
@@ -42,6 +45,13 @@ STATE_ONLY_RUN = "two_stage_token_reranker_state_only"
 SETTINGS = ("full", "hard_negative", "action_contrast")
 SETTING_NAMES = {"full": "Full", "hard_negative": "Hard neg.", "action_contrast": "Action contrast"}
 NEGATIVE_TYPES = ("opposite_action", "same_objects", "other_action")
+# Action-contrast negatives by object overlap with the target (train_token_reranker.OVERLAP_TYPES).
+OVERLAP_TYPES = (
+    ("same_primary_object", "Same primary object", "Primary"),
+    ("other_shared_object", "Other shared object", "Shared"),
+    ("no_shared_object", "No shared object", "None"),
+)
+OVERLAP_FILE = "action_contrast_object_overlap"
 BOOTSTRAP_SAMPLES = 10_000
 BOOTSTRAP_SEED = 42
 CHECK_TOLERANCE = 1e-4
@@ -148,18 +158,23 @@ def load_json(path: Path) -> dict:
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
-def metric(result: dict, setting: str, name: str, negative_type: str | None = None):
-    """Return one metric as a percentage, or None if it was not computed."""
+def metric(result: dict, setting: str, name: str, negative_type: str | None = None,
+           group: str = "by_negative_type"):
+    """Return one metric as a percentage, or None if it was not computed.
+
+    negative_type picks a block of group (by_negative_type or by_object_overlap).
+    """
     block = result.get(setting)
     if block and negative_type:
-        block = (block.get("by_negative_type") or {}).get(negative_type)
+        block = (block.get(group) or {}).get(negative_type)
     value = (block or {}).get(name)
     return None if value is None else 100.0 * value
 
 
-def mean_std(runs: list[dict], setting: str, name: str, negative_type: str | None = None):
+def mean_std(runs: list[dict], setting: str, name: str, negative_type: str | None = None,
+             group: str = "by_negative_type"):
     """Return (mean, sample std or None, number of runs) over the runs that have the metric."""
-    values = [v for r in runs if (v := metric(r, setting, name, negative_type)) is not None]
+    values = [v for r in runs if (v := metric(r, setting, name, negative_type, group)) is not None]
     if not values:
         return None, None, 0
     std = float(np.std(values, ddof=1)) if len(values) > 1 else None
@@ -240,6 +255,99 @@ def check_against_saved(results: Results, comparison: dict, seeds=TRAIN_SEEDS) -
                     raise ValueError(f"seed {s} {setting}: bootstrap and per-query differences disagree")
 
 
+# Object overlap
+
+def object_overlap_comparison(results: Results, seeds=TRAIN_SEEDS) -> dict | None:
+    """Action-contrast pairwise accuracy (percent) by object overlap, states-only vs. transition.
+
+    Per subgroup: pair and query counts, per-seed accuracy of each model, their
+    means and sample std, and the transition minus states-only difference
+    (percentage points) per seed and of the means. The "all" row is the
+    existing opposite_action pairwise accuracy. None if a run lacks the block.
+    """
+    runs = {}
+    for key, run in (("state_only", STATE_ONLY_RUN), ("transition", TRANSITION_RUN)):
+        runs[key] = [load_json(path) for s in seeds if (path := results.path(f"{run}_seed{s}.json"))]
+        if len(runs[key]) != len(seeds) or any(
+            not (r.get("action_contrast") or {}).get("by_object_overlap") for r in runs[key]
+        ):
+            return None
+
+    def row(negative_type: str, group: str) -> dict:
+        blocks = [r["action_contrast"][group][negative_type] for r in runs["transition"]]
+        out = {"num_negatives": blocks[0]["num_negatives"], "num_queries": blocks[0]["num_queries"]}
+        for key in ("state_only", "transition"):
+            per_seed = [metric(r, "action_contrast", "pairwise_accuracy", negative_type, group) for r in runs[key]]
+            out[key] = {
+                "mean": float(np.mean(per_seed)),
+                "std": float(np.std(per_seed, ddof=1)) if len(per_seed) > 1 else None,
+                "per_seed": dict(zip(map(str, seeds), per_seed)),
+            }
+        out["difference_pp"] = out["transition"]["mean"] - out["state_only"]["mean"]
+        out["difference_pp_per_seed"] = {
+            s: out["transition"]["per_seed"][s] - out["state_only"]["per_seed"][s] for s in map(str, seeds)
+        }
+        return out
+
+    subgroups = {key: row(key, "by_object_overlap") for key, _, _ in OVERLAP_TYPES}
+    total = row("opposite_action", "by_negative_type")
+    if sum(g["num_negatives"] for g in subgroups.values()) != total["num_negatives"]:
+        raise ValueError("object-overlap subgroups do not add up to the action-contrast negatives")
+    return {
+        "metric": "action-contrast pairwise accuracy (percent; a tie counts as half)",
+        "split": "test",
+        "candidate_file": "data/annotations/action_contrast.jsonl",
+        "state_only_run": STATE_ONLY_RUN,
+        "transition_run": TRANSITION_RUN,
+        "seeds": list(seeds),
+        "subgroups": subgroups,
+        "all": total,
+    }
+
+
+def object_overlap_markdown(comparison: dict) -> list[str]:
+    seeds = ", ".join(map(str, comparison["seeds"]))
+
+    def line(label: str, g: dict) -> str:
+        cells = [
+            f"{g['num_negatives']:,}", f"{g['num_queries']:,}",
+            f"{g['state_only']['mean']:.1f} ± {g['state_only']['std']:.1f}",
+            f"{g['transition']['mean']:.1f} ± {g['transition']['std']:.1f}",
+            f"{g['difference_pp']:+.1f}",
+            " / ".join(f"{d:+.1f}" for d in g["difference_pp_per_seed"].values()),
+        ]
+        return "| " + " | ".join([label, *cells]) + " |"
+
+    return [
+        "# Action-Contrast Pairwise Accuracy by Object Overlap",
+        "",
+        "States-only model vs. transition model (two-stage token reranker), test split,",
+        "`data/annotations/action_contrast.jsonl`. Each opposite-action negative is grouped by",
+        "its object overlap with the target, with the tier rule of `build_action_contrast_set`:",
+        "same primary object, another shared object, or no shared object. Pairwise accuracy is",
+        "the share of (target, negative) pairs where the target scores higher (a tie counts as",
+        f"half); mean ± sample std over seeds {seeds}. Δ is transition minus states-only in",
+        "percentage points. Generated by `python -m src.models.transition_model.pipelines.report`",
+        f"from the `action_contrast.by_object_overlap` blocks of the result files; full precision in `{OVERLAP_FILE}.json`.",
+        "",
+        "| Subgroup | Pairs | Queries | States-only (%) | States + transitions (%) | Δ (pp) | Δ per seed (pp) |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+        *(line(label, comparison["subgroups"][key]) for key, label, _ in OVERLAP_TYPES),
+        line("All opposite-action negatives", comparison["all"]),
+    ]
+
+
+def write_object_overlap(results: Results) -> dict | None:
+    """Write the object-overlap comparison as JSON and Markdown to the first result folder."""
+    comparison = object_overlap_comparison(results)
+    if comparison is None:
+        return None
+    folder = results.folders[0]
+    (folder / f"{OVERLAP_FILE}.json").write_text(json.dumps(comparison, indent=2) + "\n", encoding="utf-8")
+    (folder / f"{OVERLAP_FILE}.md").write_text("\n".join(object_overlap_markdown(comparison)) + "\n", encoding="utf-8")
+    return comparison
+
+
 # LaTeX
 
 def fmt(mean, std=None, digits: int = 1, bold: bool = False) -> str:
@@ -317,6 +425,22 @@ def bytype_table(results: Results) -> list[str]:
     columns.append(("action_contrast", "pairwise_accuracy", "opposite_action"))
     body = table_rows(rows, columns)
     return [*body[:-2], r"\midrule", *body[-2:]]
+
+
+def overlap_table(comparison: dict) -> list[str]:
+    """Rows: subgroup, pairs, states-only, transition, difference (pp)."""
+    lines = []
+    for key, label, _ in (*OVERLAP_TYPES, ("all", "All", "All")):
+        g = comparison["all"] if key == "all" else comparison["subgroups"][key]
+        if key == "all":
+            lines.append(r"\midrule")
+        lines.append(" & ".join([
+            label, f"{g['num_negatives']:,}".replace(",", "{,}"),
+            fmt(g["state_only"]["mean"], g["state_only"]["std"]),
+            fmt(g["transition"]["mean"], g["transition"]["std"]),
+            signed(g["difference_pp"], 1),
+        ]) + r" \\")
+    return lines
 
 
 def ablation_table(results: Results) -> list[str]:
@@ -450,6 +574,10 @@ def number_macros(results: Results, comparison: dict) -> list[str]:
         mean, _, n = mean_std(runs, "action_contrast", "pairwise_accuracy", "opposite_action")
         if n:
             define(model + "AcPair", f"{mean:.1f}")
+        for negative_type, _, tag in OVERLAP_TYPES:
+            mean, _, n = mean_std(runs, "action_contrast", "pairwise_accuracy", negative_type, "by_object_overlap")
+            if n:
+                define(model + "AcPair" + tag, f"{mean:.1f}")
     for setting, block in comparison["settings"].items():
         for name in ("recall@1", "mrr"):
             c = block[name]
@@ -486,6 +614,11 @@ def build_report(result_dirs, output_dir: Path, samples: int = BOOTSTRAP_SAMPLES
     write(output_dir / "tab_main.tex", main_table(results))
     write(output_dir / "tab_paired.tex", paired_table(comparison))
     write(output_dir / "tab_bytype.tex", bytype_table(results))
+    overlap = write_object_overlap(results)
+    if overlap is None:
+        (output_dir / "tab_overlap.tex").unlink(missing_ok=True)
+    else:
+        write(output_dir / "tab_overlap.tex", overlap_table(overlap))
     write(output_dir / "tab_ablation.tex", ablation_table(results))
     write(output_dir / "tab_reverse.tex", reverse_table(results))
     # The error-analysis subsection exists only when the T4.1 output does.
